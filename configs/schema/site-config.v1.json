@@ -43,7 +43,8 @@
         "timeout_seconds": { "type": "integer", "minimum": 1, "maximum": 120, "default": 30 },
         "retries": { "type": "integer", "minimum": 0, "maximum": 5, "default": 2 },
         "respect_robots_txt": { "type": "boolean", "default": true },
-        "ai_fetch": { "enum": ["http", "browser", "web_search"], "default": "http", "description": "How an AI engine gets the page: http (a JavaScript-only page is rendered once in Chrome when APP_BROWSER_ENABLED is on), browser (always Chrome), or web_search (the site is never contacted: only the URL goes to the provider's search model, APP_AI_CRAWLER_SEARCH_MODEL, and the values come back unverified with the warning AI_UNVERIFIED). Only allowed when engine is ai-crawler-avalai, ai-crawler-cloudflare, ai-crawler-gapgpt or default. The web_search mode requires an engine with a search model." }
+        "ai_fetch": { "enum": ["http", "browser", "web_search"], "default": "http", "description": "How an AI engine gets the page: http (a JavaScript-only page is rendered once in Chrome when APP_BROWSER_ENABLED is on), browser (always Chrome), or web_search (only the URL goes to the provider's search model and the values carry AI_UNVERIFIED). Only allowed when engine is ai-crawler-avalai, ai-crawler-cloudflare, ai-crawler-gapgpt or default. The web_search mode requires an engine with a search model." },
+        "ai_search_model": { "type": "string", "pattern": "^\\S*$", "description": "Optional AvalAI model ID for this site's web_search mode. Omit or leave empty to use APP_AI_CRAWLER_SEARCH_MODEL. Only allowed with the AvalAI or default engine. The instance must have web search enabled." }
       }
     },
     "locale": {

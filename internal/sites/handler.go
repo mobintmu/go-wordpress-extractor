@@ -41,8 +41,9 @@ type ListResponse struct {
 
 // Handler serves GET /api/v1/sites.
 type Handler struct {
-	registry *siteconfig.Registry
-	models   map[string]string
+	registry          *siteconfig.Registry
+	models            map[string]string
+	avalAISearchModel string
 }
 
 // NewHandler builds the handler.
@@ -52,6 +53,9 @@ func NewHandler(r *siteconfig.Registry, cfg *config.Config) *Handler {
 		if m := cfg.AIModel(e); m != "" {
 			h.models[e] = m
 		}
+	}
+	if cfg.AvalAIConfigured() {
+		h.avalAISearchModel = cfg.AICrawlerSearchModel
 	}
 	return h
 }
@@ -70,13 +74,13 @@ func NewHandler(r *siteconfig.Registry, cfg *config.Config) *Handler {
 //	@Failure		401	{object}	extract.APIError	"UNAUTHORIZED: the API key is missing, unknown, revoked, or expired."
 //	@Router			/api/v1/sites [get]
 func (h *Handler) List(c *gin.Context) {
-	c.JSON(http.StatusOK, Build(h.registry.Snapshot(), h.models))
+	c.JSON(http.StatusOK, Build(h.registry.Snapshot(), h.models, h.avalAISearchModel))
 }
 
 // Build lists the active, enabled, valid sites of a snapshot, then the
 // active learned configs that serve a host, then the default AI rule.
 // models maps each configured AI engine to its model.
-func Build(snap *siteconfig.Snapshot, models map[string]string) ListResponse {
+func Build(snap *siteconfig.Snapshot, models map[string]string, avalAISearchModel string) ListResponse {
 	out := ListResponse{LoadedAt: snap.LoadedAt.UTC(), Sites: []Site{}}
 	add := func(e *siteconfig.Entry) {
 		s := Site{
@@ -91,6 +95,12 @@ func Build(snap *siteconfig.Snapshot, models map[string]string) ListResponse {
 		// engine is always a concrete engine name in this response.
 		if e.Site.IsAI() && e.Site.Fetch.Engine != siteconfig.EngineDefault {
 			s.Engine, s.Model = e.Site.Fetch.Engine, models[e.Site.Fetch.Engine]
+			if e.Site.Fetch.AIFetch == siteconfig.AIFetchWebSearch {
+				s.Model = ""
+				if s.Engine == siteconfig.EngineAICrawler {
+					s.Model = e.Site.Fetch.WebSearchModel(avalAISearchModel)
+				}
+			}
 		}
 		out.Sites = append(out.Sites, s)
 	}

@@ -119,7 +119,7 @@ type Config struct {
 	AICrawlerAPIKey string
 	// AICrawlerAPIKeyFile holds only the key; read when AICrawlerAPIKey is empty.
 	AICrawlerAPIKeyFile string
-	// AICrawlerSearchModel is the AvalAI model that searches the web
+	// AICrawlerSearchModel is the default AvalAI model that searches the web
 	// itself, used by sites with fetch.ai_fetch "web_search". "none" (or
 	// empty after validation) turns that mode off.
 	AICrawlerSearchModel string

@@ -194,6 +194,16 @@ type Fetch struct {
 	// never contacted; the provider's search model looks the product up).
 	// Only allowed with an AI engine.
 	AIFetch string `json:"ai_fetch"`
+	// AISearchModel overrides the enabled AvalAI search model for web_search.
+	AISearchModel string `json:"ai_search_model,omitempty"`
+}
+
+// WebSearchModel resolves the site override if the instance enables web search.
+func (f Fetch) WebSearchModel(defaultModel string) string {
+	if defaultModel != "" && f.AISearchModel != "" {
+		return f.AISearchModel
+	}
+	return defaultModel
 }
 
 // Search configures how a search engine looks a product URL up.

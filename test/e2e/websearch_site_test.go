@@ -61,7 +61,7 @@ func runWebSite(t *testing.T, c webSiteCase) {
 			chatError(w, 429, "rate_limit_exceeded", "Rate limit reached", map[string]string{"Retry-After": "0"})
 			return
 		}
-		sonarAnswer(w, answer, citations)
+		sonarAnswer(w, call.Model, answer, citations)
 	}
 	cfgRaw, err := os.ReadFile(filepath.Join(repoRoot, "configs", "sites", c.Domain+".json"))
 	must(t, err)

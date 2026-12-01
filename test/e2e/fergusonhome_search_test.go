@@ -1,7 +1,6 @@
 package e2e
 
 import (
-	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -66,10 +65,7 @@ func fergusonSearchSettings() map[string]any {
 // only engine and the search settings above.
 func fergusonSearchSite(t *testing.T, engine string) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "configs", "sites", "fergusonhome.com.json"))
-	must(t, err)
-	var cfg map[string]any
-	must(t, json.Unmarshal(raw, &cfg))
+	cfg := fergusonConfig(t)
 	fetch, _ := cfg["fetch"].(map[string]any)
 	if fetch == nil {
 		t.Fatal("fergusonhome.com.json has no fetch block")
@@ -78,6 +74,7 @@ func fergusonSearchSite(t *testing.T, engine string) map[string]any {
 	fetch["search"] = fergusonSearchSettings()
 	delete(fetch, "alternate_engines")
 	delete(fetch, "ai_fetch")
+	delete(fetch, "ai_search_model")
 	return cfg
 }
 

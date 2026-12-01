@@ -366,7 +366,7 @@ The AI engines share an extraction pipeline and send the LLM call to AvalAI, Clo
 |---|---|---|---|---|
 | `http` (default) | Yes | Fetched with the `http` engine. A JavaScript-only page is rendered once in Chrome when `APP_BROWSER_ENABLED=true`, otherwise `JS_RENDERED_PAGE` | Checked against the page | `http` or `browser` |
 | `browser` | Yes | Always loaded in Chrome. Needs `APP_BROWSER_ENABLED=true` | Checked against the page | `browser` |
-| `web_search` | **No** | Only the URL goes to the provider's **search model** (`APP_AI_CRAWLER_SEARCH_MODEL`), which looks the product up on the web and answers with the product and its sources | **Unverified** (warning `AI_UNVERIFIED`) | `web_search` |
+| `web_search` | **No** | Only the URL goes to the provider's **search model** (`fetch.ai_search_model` or the instance default `APP_AI_CRAWLER_SEARCH_MODEL`), which looks the product up on the web and answers with the product and its sources | **Unverified** (warning `AI_UNVERIFIED`) | `web_search` |
 
 **`http` and `browser`, step by step:**
 
@@ -393,6 +393,23 @@ The AI engines share an extraction pipeline and send the LLM call to AvalAI, Clo
 6. Nothing is learned from a web search answer.
 7. It is available only on `ai-crawler-avalai`. On an engine without a search model the request fails with `ENGINE_UNAVAILABLE`.
 
+#### Per-site AvalAI search model
+
+Set `fetch.ai_search_model` to an AvalAI model ID on a site with `fetch.ai_fetch: "web_search"`. Use `fetch.engine: "ai-crawler-avalai"` or `fetch.engine: "default"` with `APP_DEFAULT_ENGINE=ai-crawler-avalai`. This is the fetch block used by [Ferguson Home](../configs/sites/fergusonhome.com.json).
+
+```json
+{
+  "fetch": {
+    "engine": "default",
+    "ai_fetch": "web_search",
+    "ai_search_model": "sonar-pro",
+    "timeout_seconds": 30
+  }
+}
+```
+
+Omit `ai_search_model` to inherit `APP_AI_CRAWLER_SEARCH_MODEL`. The env setting `none` disables web search even when a site specifies a model. Each request uses the selected model for extraction and any JSON repair. A provider error is returned through the usual `AI_*` diagnostics. The response cache is keyed by model, so changing the model uses a separate cache entry.
+
 #### Shared AI settings
 
 | Variable | Default | Meaning |
@@ -414,7 +431,7 @@ The AI engines share an extraction pipeline and send the LLM call to AvalAI, Clo
 |---|---|---|
 | `APP_AI_CRAWLER_BASE_URL` | `https://api.avalai.ir/v1` | OpenAI-compatible API base. Must be `https` (plain `http` only for localhost) |
 | `APP_AI_CRAWLER_MODEL` | `deepseek-v4.1-flash` | The only model used for extraction and learning |
-| `APP_AI_CRAWLER_SEARCH_MODEL` | `sonar` | The model that searches the web itself, for `ai_fetch: "web_search"`. `none` turns that mode off. Other search models on AvalAI on 2026-11-19: `sonar-pro`, `sonar-reasoning`, `sonar-reasoning-pro` (`gpt-4o-search-preview` is no longer listed) |
+| `APP_AI_CRAWLER_SEARCH_MODEL` | `sonar` | The default model for `ai_fetch: "web_search"`. Set `fetch.ai_search_model` to override it for a site. `none` disables the mode for all sites. Other search models on AvalAI on 2026-11-19: `sonar-pro`, `sonar-reasoning`, `sonar-reasoning-pro` (`gpt-4o-search-preview` is no longer listed) |
 | `APP_AI_CRAWLER_API_KEY` | — | **Secret.** AvalAI's key. Never logged or returned |
 | `APP_AI_CRAWLER_API_KEY_FILE` | — | A file holding only the key, for example `secrets/avalai_api_key` |
 | `APP_AI_CRAWLER_MIN_INTERVAL_MS` | `500` | Minimum gap between two AvalAI calls from this instance |

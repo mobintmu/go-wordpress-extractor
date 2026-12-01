@@ -17,6 +17,15 @@ const hostFergusonHome = "fergusonhome.test"
 // fetched with ?uid=3938155, the white variant of the sink.
 const fergusonPath = "/duravit-030549-0hole/s1666394"
 
+func fergusonConfig(t *testing.T) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "configs", "sites", "fergusonhome.com.json"))
+	must(t, err)
+	var cfg map[string]any
+	must(t, json.Unmarshal(raw, &cfg))
+	return cfg
+}
+
 // fergusonSite loads the real fergusonhome.com config and points it at the
 // fake shop. The real domains stay, so the page's canonical link
 // (https://www.fergusonhome.com/...) is honoured exactly as in production.
@@ -27,10 +36,7 @@ const fergusonPath = "/duravit-030549-0hole/s1666394"
 // the client hints and Sec-Fetch headers the http engine adds for one.
 func fergusonSite(t *testing.T) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "configs", "sites", "fergusonhome.com.json"))
-	must(t, err)
-	var cfg map[string]any
-	must(t, json.Unmarshal(raw, &cfg))
+	cfg := fergusonConfig(t)
 	domains, _ := cfg["domains"].([]any)
 	cfg["domains"] = append(domains, hostFergusonHome)
 	cfg["fetch"] = map[string]any{
@@ -127,7 +133,7 @@ func TestFergusonHome(t *testing.T) {
 	t.Run("saved page matches the fixture", func(t *testing.T) {
 		r := e.Post("/api/v1/extract", e.Key, map[string]any{"url": productURL(fergusonPath), "request_id": "ferguson-1"})
 		r.Success(t)
-		if r.Str("site_id") != "fergusonhome" || r.Str("request_id") != "ferguson-1" || r.Str("config_version") != "2026-11-19.2" {
+		if r.Str("site_id") != "fergusonhome" || r.Str("request_id") != "ferguson-1" || r.Str("config_version") != cfg["version"] {
 			t.Errorf("site_id/request_id/config_version = %q/%q/%q",
 				r.Str("site_id"), r.Str("request_id"), r.Str("config_version"))
 		}

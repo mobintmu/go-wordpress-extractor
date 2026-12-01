@@ -8,7 +8,7 @@ import (
 )
 
 // fetch.ai_fetch "web_search": the site is never contacted. Only the URL
-// goes to the provider's search model (APP_AI_CRAWLER_SEARCH_MODEL), which
+// goes to the provider's default or site-specific search model, which
 // answers with the product and its sources, like Perplexity's sonar.
 
 const webTestModel = "sonar-test"
@@ -20,7 +20,7 @@ func webSiteConfig() map[string]any {
 }
 
 // sonarAnswer writes a chat completion with Perplexity's extra fields.
-func sonarAnswer(w http.ResponseWriter, content string, citations []string) {
+func sonarAnswer(w http.ResponseWriter, model, content string, citations []string) {
 	results := []any{}
 	for _, u := range citations {
 		results = append(results, map[string]any{"url": u, "title": "page", "snippet": "..."})
@@ -28,7 +28,7 @@ func sonarAnswer(w http.ResponseWriter, content string, citations []string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("avalai-request-id", "req_web_1")
 	b, _ := json.Marshal(map[string]any{
-		"id": "chatcmpl-web", "object": "chat.completion", "created": 1763500000, "model": webTestModel,
+		"id": "chatcmpl-web", "object": "chat.completion", "created": 1763500000, "model": model,
 		"choices": []any{map[string]any{"index": 0, "finish_reason": "stop",
 			"message": map[string]any{"role": "assistant", "content": content}}},
 		"usage":          map[string]any{"prompt_tokens": 70, "completion_tokens": 300, "total_tokens": 370},
@@ -53,7 +53,7 @@ func TestAICrawlerWebSearch(t *testing.T) {
 	// The model's answer, with Perplexity-style citation markers in it.
 	answer := strings.Replace(oakChair.answer(e.Shop, hostAISite), "finished by hand.", "finished by hand.[1][2]", 1)
 	llm.respond = func(w http.ResponseWriter, c llmCall, n int) {
-		sonarAnswer(w, answer, []string{target, "https://other-shop.example/oak-chair"})
+		sonarAnswer(w, c.Model, answer, []string{target, "https://other-shop.example/oak-chair"})
 	}
 
 	r := e.Extract(target)
@@ -105,13 +105,78 @@ func TestAICrawlerWebSearch(t *testing.T) {
 	}
 }
 
+func TestFergusonHomeWebSearchModel(t *testing.T) {
+	const fergusonHost = "fergusonhome.com"
+	config := fergusonConfig(t)
+	fetch := config["fetch"].(map[string]any)
+	fergusonModel, _ := fetch["ai_search_model"].(string)
+	if fergusonModel == "" || fergusonModel == webTestModel {
+		t.Fatalf("Ferguson Home must configure a search model distinct from the test default %q, got %q", webTestModel, fergusonModel)
+	}
+	fergusonURL := "https://www." + fergusonHost + fergusonPath + "?uid=3938155"
+	llm := newFakeLLM(t)
+	llm.respond = func(w http.ResponseWriter, c llmCall, n int) {
+		sonarAnswer(w, c.Model, `{"is_product":true,"name":"Product from `+c.Model+`"}`, []string{c.PageURL})
+	}
+	e := Start(t, Options{Env: webEnv(llm, nil),
+		ExtraSites: map[string]map[string]any{fergusonHost: config, hostAISite: webSiteConfig()}})
+	defaultURL := e.Shop.URL(hostAISite, "/p/oak-chair")
+
+	assertSearch := func(target, model string, cached bool) {
+		t.Helper()
+		r := e.Extract(target)
+		r.Success(t)
+		wantStr(t, r, map[string]string{
+			"source.model": model, "source.sources.0": target, "source.fetched_with": "web_search",
+			"product.title": "Product from " + model,
+		})
+		if (r.At("source.cached") == true) != cached || r.At("source.site_contacted") != false {
+			t.Errorf("%s: cache hit = %v (want %t), site contacted = %v (want false)", target, r.At("source.cached"), cached, r.At("source.site_contacted"))
+		}
+	}
+	assertSearch(fergusonURL, fergusonModel, false)
+	assertSearch(defaultURL, webTestModel, false)
+	assertSearch(fergusonURL, fergusonModel, true)
+
+	_, byID := e.listSites(t, e.Key)
+	for siteID, model := range map[string]string{"fergusonhome": fergusonModel, "aisite": webTestModel} {
+		if byID[siteID]["model"] != model {
+			t.Errorf("site %s model = %v, want %s", siteID, byID[siteID]["model"], model)
+		}
+	}
+
+	// Removing the override must skip the answer cached under the site model for
+	// this same URL and make a fresh request with the instance's default model.
+	delete(fetch, "ai_search_model")
+	e.WriteSite(fergusonHost, config)
+	eventually(t, func() bool {
+		_, sites := e.listSites(t, e.Key)
+		return sites["fergusonhome"]["model"] == webTestModel
+	})
+	assertSearch(fergusonURL, webTestModel, false)
+	assertSearch(fergusonURL, webTestModel, true)
+
+	calls := llm.Calls()
+	wantCalls := []struct{ url, model string }{
+		{fergusonURL, fergusonModel}, {defaultURL, webTestModel}, {fergusonURL, webTestModel},
+	}
+	if len(calls) != len(wantCalls) {
+		t.Fatalf("LLM calls = %d, want %d", len(calls), len(wantCalls))
+	}
+	for i, want := range wantCalls {
+		if call := calls[i]; call.PageURL != want.url || call.Model != want.model || call.ResponseFormat != "" {
+			t.Errorf("call %d: URL = %q, model = %q, response format = %q, want %q, %q, and no response format", i+1, call.PageURL, call.Model, call.ResponseFormat, want.url, want.model)
+		}
+	}
+}
+
 // An answer whose sources are all on other sites is not used.
 func TestAICrawlerWebSearchNeedsSiteSource(t *testing.T) {
 	llm := newFakeLLM(t)
 	e := Start(t, Options{Env: webEnv(llm, nil), ExtraSites: map[string]map[string]any{hostAISite: webSiteConfig()}})
 	target := e.Shop.URL(hostAISite, "/p/oak-chair")
 	llm.respond = func(w http.ResponseWriter, c llmCall, n int) {
-		sonarAnswer(w, oakChair.answer(e.Shop, hostAISite), []string{"https://other-shop.example/oak-chair"})
+		sonarAnswer(w, c.Model, oakChair.answer(e.Shop, hostAISite), []string{"https://other-shop.example/oak-chair"})
 	}
 	r := e.Extract(target)
 	r.Failed(t, "SEARCH_NO_RESULT", "fetch", "source_site", false)
@@ -124,9 +189,13 @@ func TestAICrawlerWebSearchNeedsSiteSource(t *testing.T) {
 func TestAICrawlerWebSearchWithoutModel(t *testing.T) {
 	llm := newFakeLLM(t)
 	e := Start(t, Options{Env: webEnv(llm, map[string]string{"APP_AI_CRAWLER_SEARCH_MODEL": "none"}),
-		ExtraSites: map[string]map[string]any{hostAISite: webSiteConfig()}})
-	r := e.Extract(e.Shop.URL(hostAISite, "/p/oak-chair"))
-	r.Failed(t, "ENGINE_UNAVAILABLE", "fetch", "service", true)
+		ExtraSites: map[string]map[string]any{"fergusonhome.com": fergusonConfig(t), hostAISite: webSiteConfig()}})
+	for _, target := range []string{
+		"https://www.fergusonhome.com" + fergusonPath + "?uid=3938155",
+		e.Shop.URL(hostAISite, "/p/oak-chair"),
+	} {
+		e.Extract(target).Failed(t, "ENGINE_UNAVAILABLE", "fetch", "service", true)
+	}
 	if n := len(llm.Calls()); n != 0 {
 		t.Errorf("LLM called %d times", n)
 	}

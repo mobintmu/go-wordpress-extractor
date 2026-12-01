@@ -227,7 +227,7 @@ func (e *AIEngine) askWith(ctx context.Context, msgs []aicrawler.Message, ai *AI
 // unverified.
 func (e *AIEngine) webSearch(ctx context.Context, site *siteconfig.Site, target *url.URL) (*Page, *diagnose.Failure) {
 	page := &Page{RequestedURL: target.String(), FinalURL: target}
-	model := e.client.SearchModel()
+	model := site.Fetch.WebSearchModel(e.client.SearchModel())
 	if model == "" {
 		return page, diagnose.New(diagnose.EngineUnavailable, diagnose.ConfidenceHigh,
 			"The site config sets fetch.ai_fetch to \"web_search\", but engine %s has no search model on this instance.", e.Name()).
@@ -251,7 +251,9 @@ func (e *AIEngine) webSearch(ctx context.Context, site *siteconfig.Site, target 
 		{Role: "system", Content: aicrawler.WebSystemPrompt},
 		{Role: "user", Content: aicrawler.WebUserPrompt(target.String())},
 	}
-	prod, fail := e.askWith(ctx, msgs, ai, e.client.CompleteWeb)
+	prod, fail := e.askWith(ctx, msgs, ai, func(ctx context.Context, msgs []aicrawler.Message) (*aicrawler.Completion, *aicrawler.CallError) {
+		return e.client.CompleteWeb(ctx, model, msgs)
+	})
 	if fail != nil {
 		return page, fail
 	}

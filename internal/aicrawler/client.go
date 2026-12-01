@@ -224,17 +224,17 @@ func (c *Client) Complete(ctx context.Context, msgs []Message, schemaName string
 	})
 }
 
-// SearchModel is the model used for ai_fetch "web_search", or "" when the
-// provider has none.
+// SearchModel is the default model for ai_fetch "web_search", or "" when
+// web search is disabled or unsupported by the provider.
 func (c *Client) SearchModel() string { return c.p.SearchModel }
 
 // CompleteWeb sends msgs to the provider's search model, which looks the
 // product up on the web itself. No response_format is sent: search models
 // such as Perplexity's sonar reject json_object. The answer's sources are
 // returned in Completion.Sources.
-func (c *Client) CompleteWeb(ctx context.Context, msgs []Message) (*Completion, *CallError) {
-	return c.observed(ctx, c.p.SearchModel, func() (*Completion, *CallError) {
-		return c.complete(ctx, c.p.SearchModel, false, msgs, "", nil)
+func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message) (*Completion, *CallError) {
+	return c.observed(ctx, model, func() (*Completion, *CallError) {
+		return c.complete(ctx, model, false, msgs, "", nil)
 	})
 }
 

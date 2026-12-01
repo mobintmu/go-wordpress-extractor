@@ -369,7 +369,7 @@ fergusonhome.com was served this way until 2026-11-19; it now uses `default` (`A
 
 ## Sites using the default AI engine in their config (`default`, resolved to `ai-crawler-avalai` on this instance)
 
-The site config picks the engine, or follows `APP_DEFAULT_ENGINE` with `fetch.engine: default`, so the request is the same as for any site. With `ai_fetch` `http` or `browser` the page is fetched, cleaned and read by the LLM, and every value is checked against the page. With `ai_fetch: web_search` the site is never contacted: only the URL goes to the search model (`APP_AI_CRAWLER_SEARCH_MODEL`, `sonar`), and the values come back unverified. `source` adds `model`, `prompt_version`, `fetched_with`, `tokens` and, for web search, `sources`. Needs `APP_AI_CRAWLER_ENABLED=true` with an AvalAI key (`APP_DEFAULT_ENGINE=ai-crawler-avalai`); otherwise `ENGINE_UNAVAILABLE`.
+The site config picks the engine, or follows `APP_DEFAULT_ENGINE` with `fetch.engine: default`, so the request is the same as for any site. With `ai_fetch` `http` or `browser` the page is fetched, cleaned and read by the LLM, and every value is checked against the page. With `ai_fetch: web_search` the site is never contacted: only the URL goes to the search model (`sonar-pro` for Ferguson Home, set by `fetch.ai_search_model`), and the values come back unverified. `source` adds `model`, `prompt_version`, `fetched_with`, `tokens` and, for web search, `sources`. Needs `APP_AI_CRAWLER_ENABLED=true` with an AvalAI key (`APP_DEFAULT_ENGINE=ai-crawler-avalai`); otherwise `ENGINE_UNAVAILABLE`.
 
 ### 3. 3m.com
 
@@ -453,7 +453,9 @@ curl --max-time 190 -sS -X POST "$API/api/v1/extract" \
 
 ### 20. fergusonhome.com
 
-Ferguson is behind Akamai and answers 403 to plain HTTP and to Chrome, so the config sets `fetch.engine: default` (`APP_DEFAULT_ENGINE`, `ai-crawler-avalai` on this instance) and uses `ai_fetch: web_search`; the site is never contacted. Expect `site_id: fergusonhome`, `source.engine: ai-crawler-avalai`, `source.fetched_with: web_search`, `source.site_contacted: false`, `source.sources` (a fergusonhome.com page) and the warnings `AI_EXTRACTED` and `AI_UNVERIFIED`. On 2026-11-19 it returned the title, price 15666 (USD cents, `$156.66`), the description and the specs; the image was not in the answer (`NOT_IN_SEARCH_RESULTS`). The values are not checked against the page, so price and stock may be out of date. With no source on fergusonhome.com it fails with `SEARCH_NO_RESULT`.
+Ferguson Home uses AvalAI web search because store requests were blocked. The site config selects `sonar-pro` through `fetch.ai_search_model`. When extraction succeeds, expect `site_id: fergusonhome`, `source.engine: ai-crawler-avalai`, `source.model: sonar-pro`, `source.fetched_with: web_search`, and `source.site_contacted: false`.
+
+`source.sources` must include a Ferguson Home page. Otherwise the response carries `SEARCH_NO_RESULT`. Successful responses carry `AI_EXTRACTED` and `AI_UNVERIFIED`. Prices and availability may be stale, and available fields vary with the search results.
 
 ```bash
 curl --max-time 190 -sS -X POST "$API/api/v1/extract" \

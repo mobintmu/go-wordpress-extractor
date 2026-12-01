@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/andybalholm/cascadia"
 )
@@ -380,6 +381,14 @@ func Validate(s *Site) error {
 		}
 	default:
 		add("fetch.ai_fetch must be %q, %q or %q", EngineHTTP, EngineBrowser, AIFetchWebSearch)
+	}
+	if model := s.Fetch.AISearchModel; model != "" {
+		if s.Fetch.AIFetch != AIFetchWebSearch || (s.Fetch.Engine != EngineAICrawler && s.Fetch.Engine != EngineDefault) {
+			add("fetch.ai_search_model requires fetch.ai_fetch %q and fetch.engine %q or %q", AIFetchWebSearch, EngineAICrawler, EngineDefault)
+		}
+		if strings.IndexFunc(model, unicode.IsSpace) >= 0 || strings.EqualFold(model, "none") {
+			add("fetch.ai_search_model must be a model id without whitespace and cannot be none")
+		}
 	}
 	validateSearch(s, add)
 	for i, ua := range s.Fetch.UserAgents {
