@@ -69,6 +69,7 @@ type fakeLLM struct {
 	respond func(w http.ResponseWriter, c llmCall, n int)
 	// respondResponses enables the Responses route for tests that need it.
 	respondResponses func(w http.ResponseWriter, c llmCall, n int)
+	respondSearch    http.HandlerFunc
 }
 
 func newFakeLLM(t *testing.T) *fakeLLM {
@@ -81,6 +82,10 @@ func newFakeLLM(t *testing.T) *fakeLLM {
 func (f *fakeLLM) baseURL() string { return f.srv.URL + "/v1" }
 
 func (f *fakeLLM) serve(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && r.URL.Path == "/v1/search/perplexity-search" && f.respondSearch != nil {
+		f.respondSearch(w, r)
+		return
+	}
 	useResponses := r.URL.Path == "/v1/responses" && f.respondResponses != nil
 	if r.Method != http.MethodPost || (r.URL.Path != f.path && !useResponses) {
 		http.Error(w, "not found", http.StatusNotFound)

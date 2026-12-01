@@ -19,7 +19,7 @@ The target is White variant `3938155`, Duravit model `0305490017`. I compared th
 | `qwen3.8-max` | AvalAI rejected the web-search request with HTTP 400. The successful retry received fields extracted from the saved HTML. | 27 / 27 on the HTML-based retry | Preserved the exact gallery URL supplied in the input |
 | `gpt-6.2-sol` | URL-only prompt via AvalAI Responses. The search metadata included the matching Ferguson Home listing. | 29 / 27 in the direct run | Empty image field |
 
-The successful Qwen run already had the image and specs in its input, so it measured how faithfully the model preserved those fields. GPT-6.2 Sol retrieved the listing through AvalAI and is now the configured Ferguson Home model. A live check with the updated Go client returned 30 specification rows and the matching source, with an empty image field. [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
+The successful Qwen run already had the image and specs in its input, so it measured how faithfully the model preserved those fields. GPT-6.2 Sol retrieved the listing through AvalAI. Ferguson Home now uses Gemini 4 Carbon with evidence from AvalAI direct search. A live check with the updated Go client returned 30 specification rows and the matching source, with an empty image field. [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
 
 ## How to use the ranking for this crawler
 

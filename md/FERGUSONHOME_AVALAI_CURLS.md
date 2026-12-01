@@ -6,7 +6,7 @@ See the [shortlist and pricing](FERGUSONHOME_AI_MODEL_BENCHMARK.md#shortlisted-m
 
 ## `gpt-6.2-sol`
 
-This request mirrors the crawler’s AvalAI web-search payload for Ferguson Home with the default output token limit. Read the product JSON in the `output_text` content of the response’s message item. Check the search URLs in `web_search_call.action.sources`. [AvalAI web-search guide](https://docs.avalai.org/en/guides/tools), [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
+This request reproduces the former GPT-6.2 Sol route with the crawler’s default output token limit. Read the product JSON in the `output_text` content of the response’s message item. Check the search URLs in `web_search_call.action.sources`. [AvalAI web-search guide](https://docs.avalai.org/en/guides/tools), [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
 
 ```bash
 curl --silent --show-error --fail-with-body --max-time 30 'https://api.avalai.ir/v1/responses' \

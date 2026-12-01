@@ -1,6 +1,10 @@
 # AvalAI model recommendation for Ferguson Home
 
-Ferguson Home uses `gpt-6.2-sol` through AvalAI Responses web search. The instance default is `sonar`. The Sonar shortlist below remains available for comparison. [Search Arena review and model results](FERGUSONHOME_SEARCH_ARENA_REVIEW.md)
+Ferguson Home uses `gemini-4-carbon` with evidence from AvalAI direct search. The instance default is `sonar`. The Sonar shortlist below remains available for comparison. [Search Arena review and model results](FERGUSONHOME_SEARCH_ARENA_REVIEW.md)
+
+## Gemini 4 Carbon live check
+
+The updated Go client returned HTTP 200 in 7.5 seconds for variant `3938155`. Gemini returned the product name and five specification rows, with an empty image field. AvalAI direct search supplied the matching retailer URL and snippet. The crawler passes the retrieved evidence to Gemini as the only language model for this site.
 
 ## GPT-6.2 Sol live checks
 
@@ -27,9 +31,9 @@ With 1,000 uncached input tokens, 1,000 output tokens, and one medium-context se
 
 ## What to compare
 
-Use the [Duravit Starck 3 listing for variant `3938155`](https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155) with the full query string on every run. The [Ferguson Home config](../configs/sites/fergusonhome.com.json) uses `fetch.ai_fetch: web_search`. With AvalAI as the default engine, Ferguson Home selects `gpt-6.2-sol` through `fetch.ai_search_model`. The instance default is `APP_AI_CRAWLER_SEARCH_MODEL`. `APP_AI_CRAWLER_MODEL` selects the model for extraction from fetched HTML. Selector learning requires page HTML and is irrelevant to this search benchmark. [Search implementation](../internal/fetch/aiengine.go#L228)
+Use the [Duravit Starck 3 listing for variant `3938155`](https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155) with the full query string on every run. The [Ferguson Home config](../configs/sites/fergusonhome.com.json) uses `fetch.ai_fetch: web_search`. With AvalAI as the default engine, Ferguson Home selects `gemini-4-carbon` through `fetch.ai_search_model`. The instance default is `APP_AI_CRAWLER_SEARCH_MODEL`. `APP_AI_CRAWLER_MODEL` selects the model for extraction from fetched HTML. Selector learning requires page HTML and is irrelevant to this search benchmark. [Search implementation](../internal/fetch/aiengine.go#L228)
 
-Compare `gpt-6.2-sol` and the three shortlisted Sonar models on the same variant, with `sonar` as the baseline. Use the direct AvalAI requests to inspect provider responses and the local extractor to compare normalized product fields. [Ferguson Home curl requests](FERGUSONHOME_AVALAI_CURLS.md)
+Compare `gemini-4-carbon`, `gpt-6.2-sol`, and the three shortlisted Sonar models on the same variant, with `sonar` as the baseline. Use the direct AvalAI requests to inspect provider responses and the local extractor to compare normalized product fields. [Ferguson Home curl requests](FERGUSONHOME_AVALAI_CURLS.md)
 
 For a cross-provider comparison, give `deepseek-v4.1-flash` and `gemini-3.5-flash` the same saved page text and extraction prompt. That measures how well each model reads the same evidence. A live cross-provider comparison would need an explicit search integration and citation parsing for the chosen route, because search and citation formats vary by provider. [Saved HTML](../testdata/sites/fergusonhome/duravit-starck-3-undermount-sink.html), [AvalAI Gemini model card](https://docs.avalai.org/en/models/gemini-3.5-flash), [AvalAI search tools](https://docs.avalai.org/en/guides/tools)
 

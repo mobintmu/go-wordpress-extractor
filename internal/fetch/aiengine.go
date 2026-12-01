@@ -252,7 +252,7 @@ func (e *AIEngine) webSearch(ctx context.Context, site *siteconfig.Site, target 
 		{Role: "user", Content: aicrawler.WebUserPrompt(target.String())},
 	}
 	prod, fail := e.askWith(ctx, msgs, ai, func(ctx context.Context, msgs []aicrawler.Message) (*aicrawler.Completion, *aicrawler.CallError) {
-		return e.client.CompleteWeb(ctx, model, msgs, site.Domains)
+		return e.client.CompleteWeb(ctx, model, msgs, target, site.Domains)
 	})
 	if fail != nil {
 		return page, fail

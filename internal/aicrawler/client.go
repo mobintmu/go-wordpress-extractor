@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -229,10 +230,15 @@ func (c *Client) Complete(ctx context.Context, msgs []Message, schemaName string
 func (c *Client) SearchModel() string { return c.p.SearchModel }
 
 // CompleteWeb sends msgs to the provider's search model and returns its sources.
-func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message, domains []string) (*Completion, *CallError) {
+func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message, target *url.URL, domains []string) (*Completion, *CallError) {
 	return c.observed(ctx, model, func() (*Completion, *CallError) {
-		if c.p.Name == ProviderAvalAI && (model == "gpt-6.2-sol" || model == "gemini-4-carbon") {
-			return c.searchResponses(ctx, model, msgs, domains)
+		if c.p.Name == ProviderAvalAI {
+			switch model {
+			case "gemini-4-carbon":
+				return c.searchWithGemini(ctx, model, msgs, target)
+			case "gpt-6.2-sol":
+				return c.searchResponses(ctx, model, msgs, domains)
+			}
 		}
 		// Perplexity's Sonar models reject json_object on Chat Completions.
 		return c.complete(ctx, model, false, msgs, "", nil)
@@ -260,7 +266,7 @@ func (c *Client) observed(ctx context.Context, model string, call func() (*Compl
 	return comp, cerr
 }
 
-func (c *Client) complete(ctx context.Context, model string, jsonFormat bool, msgs []Message, schemaName string, schema map[string]any) (*Completion, *CallError) {
+func (c *Client) complete(ctx context.Context, model string, jsonFormat bool, msgs []Message, schemaName string, schema map[string]any, opts ...option.RequestOption) (*Completion, *CallError) {
 	if err := c.wait(ctx); err != nil {
 		return nil, &CallError{Code: diagnose.AIUnavailable, Message: "the request's time limit was reached while waiting for the AI rate gate"}
 	}
@@ -302,7 +308,7 @@ func (c *Client) complete(ctx context.Context, model string, jsonFormat bool, ms
 	}
 
 	var httpResp *http.Response
-	reqOpts := []option.RequestOption{option.WithResponseInto(&httpResp)}
+	reqOpts := append([]option.RequestOption{option.WithResponseInto(&httpResp)}, opts...)
 	if c.p.Metadata {
 		reqOpts = append(reqOpts, option.WithHeader("cf-aig-metadata", metadata(ctx)))
 	}
