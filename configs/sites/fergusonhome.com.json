@@ -9,7 +9,7 @@
   "fetch": {
     "engine": "default",
     "ai_fetch": "web_search",
-    "ai_search_model": "gemini-4-carbon",
+    "ai_search_model": "gpt-6.2-sol",
     "timeout_seconds": 30
   },
 

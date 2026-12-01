@@ -8,6 +8,8 @@ See the [shortlist and pricing](FERGUSONHOME_AI_MODEL_BENCHMARK.md#shortlisted-m
 
 This request uses the GPT-6.2 Sol route, the restored `web-3` prompt, and the crawler’s default output token limit. Read the product JSON in the `output_text` content of the response’s message item. Check the search URLs in `web_search_call.action.sources`. [AvalAI web-search guide](https://docs.avalai.org/en/guides/tools), [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
 
+For requests through the extractor, select this model in Ferguson Home's site config. The direct request below uses the model explicitly. [GPT-6.2 Sol setup](ENGINES.md#use-gpt-62-sol-for-ferguson-home)
+
 ```bash
 curl --silent --show-error --fail-with-body --max-time 30 'https://api.avalai.ir/v1/responses' \
   --header "Authorization: Bearer ${AVALAI_API_KEY:?Set AVALAI_API_KEY}" \

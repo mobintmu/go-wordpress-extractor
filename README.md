@@ -631,6 +631,8 @@ Ferguson Home selects `gemini-4-carbon` through `fetch.ai_search_model`. The cra
 
 Verify the effective model in `source.model` on a successful `POST /api/v1/extract` response or in the site's `model` field in `GET /api/v1/sites`. [Ferguson Home request example](md/CURL_EXAMPLES.md#20-fergusonhomecom)
 
+To use `gpt-6.2-sol` for Ferguson Home, set its `fetch.ai_search_model` override to that model. The crawler selects AvalAI's Responses API with `web_search` automatically. [GPT-6.2 Sol setup](md/ENGINES.md#use-gpt-62-sol-for-ferguson-home), [Direct AvalAI request](md/FERGUSONHOME_AVALAI_CURLS.md#gpt-62-sol)
+
 ### Response: completeness and unavailable_fields
 
 For every engine, the response returns whatever product data was found and lists every field that was not in `unavailable_fields` (an array in the JSON body; the HTTP status stays 200). The fields checked are `image_url`, `description`, `price`, `availability` and `specs` (and `title` when a failed result carries `partial.product`):

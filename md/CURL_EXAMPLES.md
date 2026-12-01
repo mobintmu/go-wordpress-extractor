@@ -457,6 +457,8 @@ Ferguson Home uses AvalAI web search because store requests were blocked. The si
 
 `source.sources` must include a Ferguson Home page. Otherwise the response carries `SEARCH_NO_RESULT`. Successful responses carry `AI_EXTRACTED` and `AI_UNVERIFIED`. Prices and availability may be stale, and available fields vary with the search results.
 
+The same extractor request works with `gpt-6.2-sol` after you set the site override. For that model, `source.model` reports `gpt-6.2-sol` and the crawler gets search evidence through AvalAI Responses. [Model setup](ENGINES.md#use-gpt-62-sol-for-ferguson-home), [Direct Responses request](FERGUSONHOME_AVALAI_CURLS.md#gpt-62-sol)
+
 ```bash
 curl --max-time 190 -sS -X POST "$API/api/v1/extract" \
   -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \

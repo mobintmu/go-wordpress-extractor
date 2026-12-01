@@ -410,7 +410,24 @@ Set `fetch.ai_search_model` to an AvalAI model ID on a site with `fetch.ai_fetch
 
 Omit `ai_search_model` to inherit `APP_AI_CRAWLER_SEARCH_MODEL`. The env setting `none` disables web search even when a site specifies a model. Each request uses the selected model for extraction and any JSON repair. A provider error is returned through the usual `AI_*` diagnostics. The response cache key includes both the model and prompt version.
 
-For `gpt-6.2-sol`, the Responses route requests `web_search_call.action.sources`, uses low reasoning effort, and applies `APP_AI_CRAWLER_MAX_OUTPUT_TOKENS` to the response. The Ferguson Home configuration has a 30-second fetch timeout. An image remains unavailable if the search response omits its URL. [Direct Responses request](FERGUSONHOME_AVALAI_CURLS.md#gpt-62-sol), [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
+#### Use GPT-6.2 Sol for Ferguson Home
+
+The checked-in site config selects `gemini-4-carbon`. To use GPT-6.2 Sol, set `fetch.ai_search_model` to `gpt-6.2-sol` in the Ferguson Home config and keep `fetch.ai_fetch` set to `web_search`. With the site's `fetch.engine: "default"`, AvalAI must be enabled and `APP_DEFAULT_ENGINE` must be `ai-crawler-avalai`. Sites without a model override continue to inherit the instance default. [Ferguson Home site config](../configs/sites/fergusonhome.com.json)
+
+```json
+{
+  "fetch": {
+    "engine": "default",
+    "ai_fetch": "web_search",
+    "ai_search_model": "gpt-6.2-sol",
+    "timeout_seconds": 30
+  }
+}
+```
+
+For this model, the crawler calls `POST /v1/responses` with `web_search` restricted to the configured Ferguson Home domains. It requests `web_search_call.action.sources`, uses low reasoning effort, and applies `APP_AI_CRAWLER_MAX_OUTPUT_TOKENS` (2,000 by default). Check `source.model` and `source.sources` in a successful extraction. When search omits the image URL, `product.image_url` is `null` and `unavailable_fields` reports `NOT_IN_SEARCH_RESULTS`. [Extractor request](CURL_EXAMPLES.md#20-fergusonhomecom), [Direct Responses request](FERGUSONHOME_AVALAI_CURLS.md#gpt-62-sol)
+
+The previous Go client check returned 30 specification rows and the matching listing in 9.8 seconds. The image field was empty in that run. [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
 
 #### Shared AI settings
 
