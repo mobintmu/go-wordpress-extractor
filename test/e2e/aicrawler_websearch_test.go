@@ -154,8 +154,8 @@ func TestFergusonHomeWebSearchModel(t *testing.T) {
 	config := fergusonConfig(t)
 	fetch := config["fetch"].(map[string]any)
 	fergusonModel, _ := fetch["ai_search_model"].(string)
-	if fergusonModel != "gpt-6.2-sol" {
-		t.Fatalf("Ferguson Home configured model = %q, want gpt-6.2-sol", fergusonModel)
+	if fergusonModel != "gemini-4-carbon" {
+		t.Fatalf("Ferguson Home configured model = %q, want gemini-4-carbon", fergusonModel)
 	}
 	fergusonURL := "https://www." + fergusonHost + fergusonPath + "?uid=3938155"
 	llm := newFakeLLM(t)

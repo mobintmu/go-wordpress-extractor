@@ -231,7 +231,7 @@ func (c *Client) SearchModel() string { return c.p.SearchModel }
 // CompleteWeb sends msgs to the provider's search model and returns its sources.
 func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message, domains []string) (*Completion, *CallError) {
 	return c.observed(ctx, model, func() (*Completion, *CallError) {
-		if c.p.Name == ProviderAvalAI && model == "gpt-6.2-sol" {
+		if c.p.Name == ProviderAvalAI && (model == "gpt-6.2-sol" || model == "gemini-4-carbon") {
 			return c.searchResponses(ctx, model, msgs, domains)
 		}
 		// Perplexity's Sonar models reject json_object on Chat Completions.
