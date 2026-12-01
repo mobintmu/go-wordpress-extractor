@@ -8,6 +8,8 @@ The updated Go client returned HTTP 200 in 7.5 seconds for variant `3938155`. Ge
 
 ## GPT-6.2 Sol live checks
 
+These runs used `web-2`. Use the restored `web-3` prompt when repeating the comparison with the current crawler.
+
 | December 1, 2026 run | HTTP status | Time | Spec rows returned | Image |
 | --- | ---: | ---: | ---: | --- |
 | Direct Responses request | 200 | 9.9 s | 29, including all 27 reference rows | Missing |

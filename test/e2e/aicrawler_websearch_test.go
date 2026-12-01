@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"go-wordpress/internal/aicrawler"
 )
 
 // fetch.ai_fetch "web_search": the site is never contacted. Only the URL
@@ -108,7 +110,7 @@ func TestAICrawlerWebSearch(t *testing.T) {
 		"source.engine":         "ai-crawler-avalai",
 		"source.fetched_with":   "web_search",
 		"source.model":          webTestModel,
-		"source.prompt_version": "web-2",
+		"source.prompt_version": "web-3",
 		"source.sources.0":      target,
 		"product.title":         "Oak Chair",
 		"product.description":   oakChair.desc,
@@ -138,7 +140,7 @@ func TestAICrawlerWebSearch(t *testing.T) {
 	if c.Model != webTestModel || c.ResponseFormat != "" || c.PageURL != target {
 		t.Errorf("model %q, response_format %q, url %q", c.Model, c.ResponseFormat, c.PageURL)
 	}
-	if !strings.Contains(c.System, "web search") || strings.Contains(c.User, "<<<PAGE") {
+	if c.System != aicrawler.WebSystemPrompt || c.User != aicrawler.WebUserPrompt(target) {
 		t.Errorf("web search prompt expected, got system %.80q / user %.120q", c.System, c.User)
 	}
 
@@ -179,6 +181,9 @@ func TestFergusonHomeWebSearchModel(t *testing.T) {
 	}
 	llm.respond = func(w http.ResponseWriter, c llmCall, n int) {
 		if c.Model == fergusonModel {
+			if c.System == aicrawler.WebSystemPrompt || !strings.Contains(c.System, "supplied retailer search result") {
+				t.Errorf("Gemini should receive the retailer-search prompt, got %q", c.System)
+			}
 			if !strings.Contains(c.User, "White undermount sink") || strings.Contains(c.User, "Wrong finish") || c.ReasoningEffort != "low" {
 				t.Errorf("Gemini request did not use the matching retailer evidence and low reasoning effort: %+v", c)
 			}
@@ -197,7 +202,7 @@ func TestFergusonHomeWebSearchModel(t *testing.T) {
 		r.Success(t)
 		wantStr(t, r, map[string]string{
 			"source.model": model, "source.sources.0": target, "source.fetched_with": "web_search",
-			"product.title": "Product from " + model,
+			"source.prompt_version": "web-3", "product.title": "Product from " + model,
 		})
 		if (r.At("source.cached") == true) != cached || r.At("source.site_contacted") != false {
 			t.Errorf("%s: cache hit = %v (want %t), site contacted = %v (want false)", target, r.At("source.cached"), cached, r.At("source.site_contacted"))
@@ -304,6 +309,9 @@ func TestFergusonHomeResponsesOutput(t *testing.T) {
 				t.Fatalf("model calls = %d, want one", len(calls))
 			}
 			search := calls[0]
+			if search.System != aicrawler.WebSystemPrompt || search.User != aicrawler.WebUserPrompt(target) {
+				t.Errorf("Responses request did not contain the web-search prompt for %s", target)
+			}
 			if search.SearchTool != "web_search" || !slices.Contains(search.SearchDomains, host) || !slices.Contains(search.Include, "web_search_call.action.sources") {
 				t.Errorf("Responses search tool = %q, domains = %v, include = %v", search.SearchTool, search.SearchDomains, search.Include)
 			}
