@@ -3,6 +3,7 @@ package e2e
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -38,6 +39,49 @@ func sonarAnswer(w http.ResponseWriter, model, content string, citations []strin
 	w.Write(b)
 }
 
+type webSearchResponse struct {
+	content      string
+	searchURLs   []string
+	citationURLs []string
+	incomplete   bool
+}
+
+func (response webSearchResponse) write(t *testing.T, w http.ResponseWriter, model string) {
+	t.Helper()
+	var output []any
+	if len(response.searchURLs) > 0 {
+		sources := make([]map[string]string, 0, len(response.searchURLs))
+		for _, url := range response.searchURLs {
+			sources = append(sources, map[string]string{"type": "url", "url": url})
+		}
+		output = append(output, map[string]any{"id": "ws_1", "type": "web_search_call", "status": "completed",
+			"action": map[string]any{"type": "search", "sources": sources}})
+	}
+	annotations := make([]map[string]any, 0, len(response.citationURLs))
+	for _, url := range response.citationURLs {
+		annotations = append(annotations, map[string]any{"type": "url_citation", "url": url,
+			"title": "Product listing", "start_index": 0, "end_index": 1})
+	}
+	status := "completed"
+	if response.incomplete {
+		status = "incomplete"
+	}
+	output = append(output, map[string]any{"id": "msg_1", "type": "message", "role": "assistant", "status": status,
+		"content": []any{map[string]any{"type": "output_text", "text": response.content, "annotations": annotations}}})
+	body := map[string]any{
+		"id": "resp_ferguson", "object": "response", "model": model, "status": status, "output": output,
+		"usage": map[string]any{"input_tokens": 700, "output_tokens": 120, "total_tokens": 820},
+	}
+	if response.incomplete {
+		body["incomplete_details"] = map[string]string{"reason": "max_output_tokens"}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("avalai-request-id", "req_responses_1")
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		t.Error(err)
+	}
+}
+
 func webEnv(llm *fakeLLM, extra map[string]string) map[string]string {
 	env := map[string]string{"APP_AI_CRAWLER_SEARCH_MODEL": webTestModel, "APP_AI_CRAWLER_CACHE_TTL": "1h"}
 	for k, v := range extra {
@@ -63,7 +107,7 @@ func TestAICrawlerWebSearch(t *testing.T) {
 		"source.engine":         "ai-crawler-avalai",
 		"source.fetched_with":   "web_search",
 		"source.model":          webTestModel,
-		"source.prompt_version": "web-1",
+		"source.prompt_version": "web-2",
 		"source.sources.0":      target,
 		"product.title":         "Oak Chair",
 		"product.description":   oakChair.desc,
@@ -110,13 +154,19 @@ func TestFergusonHomeWebSearchModel(t *testing.T) {
 	config := fergusonConfig(t)
 	fetch := config["fetch"].(map[string]any)
 	fergusonModel, _ := fetch["ai_search_model"].(string)
-	if fergusonModel == "" || fergusonModel == webTestModel {
-		t.Fatalf("Ferguson Home must configure a search model distinct from the test default %q, got %q", webTestModel, fergusonModel)
+	if fergusonModel != "gpt-6.2-sol" {
+		t.Fatalf("Ferguson Home configured model = %q, want gpt-6.2-sol", fergusonModel)
 	}
 	fergusonURL := "https://www." + fergusonHost + fergusonPath + "?uid=3938155"
 	llm := newFakeLLM(t)
 	llm.respond = func(w http.ResponseWriter, c llmCall, n int) {
 		sonarAnswer(w, c.Model, `{"is_product":true,"name":"Product from `+c.Model+`"}`, []string{c.PageURL})
+	}
+	llm.respondResponses = func(w http.ResponseWriter, c llmCall, n int) {
+		webSearchResponse{
+			content:    `{"is_product":true,"name":"Product from ` + c.Model + `","image":null}`,
+			searchURLs: []string{c.PageURL},
+		}.write(t, w, c.Model)
 	}
 	e := Start(t, Options{Env: webEnv(llm, nil),
 		ExtraSites: map[string]map[string]any{fergusonHost: config, hostAISite: webSiteConfig()}})
@@ -132,6 +182,14 @@ func TestFergusonHomeWebSearchModel(t *testing.T) {
 		})
 		if (r.At("source.cached") == true) != cached || r.At("source.site_contacted") != false {
 			t.Errorf("%s: cache hit = %v (want %t), site contacted = %v (want false)", target, r.At("source.cached"), cached, r.At("source.site_contacted"))
+		}
+		if model == fergusonModel {
+			if got := unavailableReason(r, "image_url"); got != "NOT_IN_SEARCH_RESULTS" {
+				t.Errorf("image_url unavailable reason = %q, want NOT_IN_SEARCH_RESULTS", got)
+			}
+			if r.Int("source.tokens.input") != 700 || r.Int("source.tokens.output") != 120 {
+				t.Errorf("source.tokens = %v, want 700 input and 120 output", r.At("source.tokens"))
+			}
 		}
 	}
 	assertSearch(fergusonURL, fergusonModel, false)
@@ -157,16 +215,76 @@ func TestFergusonHomeWebSearchModel(t *testing.T) {
 	assertSearch(fergusonURL, webTestModel, true)
 
 	calls := llm.Calls()
-	wantCalls := []struct{ url, model string }{
-		{fergusonURL, fergusonModel}, {defaultURL, webTestModel}, {fergusonURL, webTestModel},
+	wantCalls := []struct{ url, model, path string }{
+		{fergusonURL, fergusonModel, "/v1/responses"},
+		{defaultURL, webTestModel, "/v1/chat/completions"},
+		{fergusonURL, webTestModel, "/v1/chat/completions"},
 	}
 	if len(calls) != len(wantCalls) {
 		t.Fatalf("LLM calls = %d, want %d", len(calls), len(wantCalls))
 	}
 	for i, want := range wantCalls {
-		if call := calls[i]; call.PageURL != want.url || call.Model != want.model || call.ResponseFormat != "" {
-			t.Errorf("call %d: URL = %q, model = %q, response format = %q, want %q, %q, and no response format", i+1, call.PageURL, call.Model, call.ResponseFormat, want.url, want.model)
+		if call := calls[i]; call.PageURL != want.url || call.Model != want.model || call.Path != want.path || call.ResponseFormat != "" {
+			t.Errorf("call %d: URL = %q, model = %q, path = %q, response format = %q; want %q, %q, %q, and no response format", i+1, call.PageURL, call.Model, call.Path, call.ResponseFormat, want.url, want.model, want.path)
 		}
+	}
+	search := calls[0]
+	if search.SearchTool != "web_search" || !slices.Contains(search.SearchDomains, fergusonHost) || !slices.Contains(search.Include, "web_search_call.action.sources") {
+		t.Errorf("Responses search tool = %q, domains = %v, include = %v", search.SearchTool, search.SearchDomains, search.Include)
+	}
+}
+
+func TestFergusonHomeResponsesOutput(t *testing.T) {
+	const host = "fergusonhome.com"
+	target := "https://www." + host + fergusonPath + "?uid=3938155"
+	_, fixture := fergusonFixture(t)
+	imageURL := fixture["image_url"].(string)
+	product, err := json.Marshal(map[string]any{"is_product": true, "name": fixture["title"], "image": imageURL, "url": target})
+	must(t, err)
+
+	for _, tc := range []struct {
+		name     string
+		response webSearchResponse
+		check    func(*testing.T, *Result)
+	}{
+		{
+			name:     "retailer annotation keeps the exact image and deduplicates citations",
+			response: webSearchResponse{content: string(product), citationURLs: []string{target, target}},
+			check: func(t *testing.T, r *Result) {
+				r.Success(t)
+				wantStr(t, r, map[string]string{"product.image_url": imageURL, "source.sources.0": target})
+				if r.At("source.sources.1") != nil || !hasWarning(r, "AI_UNVERIFIED") {
+					t.Errorf("expected one source and the AI_UNVERIFIED warning, got %s", r.Raw)
+				}
+			},
+		},
+		{
+			name:     "other retailer sources fail even when JSON names Ferguson Home",
+			response: webSearchResponse{content: string(product), searchURLs: []string{"https://other-shop.example/sink"}},
+			check: func(t *testing.T, r *Result) {
+				r.Failed(t, "SEARCH_NO_RESULT", "fetch", "source_site", false)
+			},
+		},
+		{
+			name:     "token limit reports an incomplete response",
+			response: webSearchResponse{content: `{"is_product":true,"name":"Duravit`, searchURLs: []string{target}, incomplete: true},
+			check: func(t *testing.T, r *Result) {
+				r.Failed(t, "AI_BAD_OUTPUT", "extract", "service", true)
+				wantStr(t, r, map[string]string{"evidence.ai.finish_reason": "length", "evidence.ai.provider_request_id": "req_responses_1"})
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			llm := newFakeLLM(t)
+			llm.respondResponses = func(w http.ResponseWriter, c llmCall, n int) {
+				tc.response.write(t, w, c.Model)
+			}
+			e := Start(t, Options{Env: webEnv(llm, nil), ExtraSites: map[string]map[string]any{host: fergusonConfig(t)}})
+			tc.check(t, e.Extract(target))
+			if n := len(llm.Calls()); n != 1 {
+				t.Errorf("model calls = %d, want one", n)
+			}
+		})
 	}
 }
 

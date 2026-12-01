@@ -31,6 +31,7 @@ const (
 
 // llmCall is one request the fake LLM received.
 type llmCall struct {
+	Path           string
 	Auth           string
 	Model          string
 	ResponseFormat string
@@ -43,6 +44,9 @@ type llmCall struct {
 	// reasoning_effort.
 	Header          http.Header
 	ReasoningEffort string
+	SearchDomains   []string
+	SearchTool      string
+	Include         []string
 }
 
 // fakeLLM answers POST /v1/chat/completions like AvalAI. By default it
@@ -63,6 +67,8 @@ type fakeLLM struct {
 	// respond, when set, answers instead: it gets the call and how many
 	// calls were made for the same page before, and writes the response.
 	respond func(w http.ResponseWriter, c llmCall, n int)
+	// respondResponses enables the Responses route for tests that need it.
+	respondResponses func(w http.ResponseWriter, c llmCall, n int)
 }
 
 func newFakeLLM(t *testing.T) *fakeLLM {
@@ -75,28 +81,45 @@ func newFakeLLM(t *testing.T) *fakeLLM {
 func (f *fakeLLM) baseURL() string { return f.srv.URL + "/v1" }
 
 func (f *fakeLLM) serve(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || r.URL.Path != f.path {
+	useResponses := r.URL.Path == "/v1/responses" && f.respondResponses != nil
+	if r.Method != http.MethodPost || (r.URL.Path != f.path && !useResponses) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	type message struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	}
 	var req struct {
-		Model    string `json:"model"`
-		Messages []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"messages"`
+		Model          string    `json:"model"`
+		Messages       []message `json:"messages"`
+		Input          []message `json:"input"`
 		ResponseFormat struct {
 			Type string `json:"type"`
 		} `json:"response_format"`
-		ReasoningEffort string `json:"reasoning_effort"`
+		ReasoningEffort string   `json:"reasoning_effort"`
+		Include         []string `json:"include"`
+		Tools           []struct {
+			Type    string `json:"type"`
+			Filters struct {
+				AllowedDomains []string `json:"allowed_domains"`
+			} `json:"filters"`
+		} `json:"tools"`
 	}
 	body, _ := io.ReadAll(r.Body)
 	if err := json.Unmarshal(body, &req); err != nil {
 		http.Error(w, "bad json", http.StatusBadRequest)
 		return
 	}
-	c := llmCall{Auth: r.Header.Get("Authorization"), Model: req.Model, ResponseFormat: req.ResponseFormat.Type, Messages: len(req.Messages),
-		Header: r.Header.Clone(), ReasoningEffort: req.ReasoningEffort}
+	if useResponses {
+		req.Messages = req.Input
+	}
+	c := llmCall{Path: r.URL.Path, Auth: r.Header.Get("Authorization"), Model: req.Model, ResponseFormat: req.ResponseFormat.Type, Messages: len(req.Messages),
+		Header: r.Header.Clone(), ReasoningEffort: req.ReasoningEffort, Include: req.Include}
+	if len(req.Tools) > 0 {
+		c.SearchTool = req.Tools[0].Type
+		c.SearchDomains = req.Tools[0].Filters.AllowedDomains
+	}
 	for _, m := range req.Messages {
 		switch m.Role {
 		case "system":
@@ -120,6 +143,9 @@ func (f *fakeLLM) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	f.calls = append(f.calls, c)
 	respond := f.respond
+	if useResponses {
+		respond = f.respondResponses
+	}
 	f.mu.Unlock()
 	for k, v := range f.respHeaders {
 		w.Header().Set(k, v)

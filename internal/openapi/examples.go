@@ -232,7 +232,7 @@ var ExtractExamples = []Example{
 	{
 		Key: "fergusonhome", Summary: "fergusonhome.com (default → ai-crawler-avalai, web search)",
 		Description: "Ferguson is behind Akamai and answers 403 to plain HTTP and to Chrome, so the site config sets fetch.engine default (APP_DEFAULT_ENGINE, ai-crawler-avalai on this instance) with ai_fetch web_search: the site is never contacted. " +
-			"Only the URL goes to AvalAI's search model, sonar-pro for Ferguson Home, which looks the product up on the web and returns title, price (USD), description and specs with its sources. " +
+			"Only the URL goes to the model selected by fetch.ai_search_model. A successful answer returns product data with its sources. " +
 			"Expect site_id fergusonhome, source.engine ai-crawler-avalai, source.fetched_with web_search, source.site_contacted false, source.sources, and the warnings AI_EXTRACTED and AI_UNVERIFIED: the values were not checked against the page, so price and stock may be out of date. " +
 			"Needs APP_AI_CRAWLER_ENABLED=true with an AvalAI key and APP_DEFAULT_ENGINE=ai-crawler-avalai, otherwise ENGINE_UNAVAILABLE. Fails with SEARCH_NO_RESULT when no source is on fergusonhome.com.",
 		URL: "https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155", RequestID: "ferguson-1",

@@ -1,0 +1,247 @@
+{
+  "id": "resp_bGl0ZWxsbTpjdXN0b21fbGxtX3Byb3ZpZGVyOmF6dXJlO21vZGVsX2lkOmYwMjM4YmFlMjU0NWQxODNjY2U4OWY1Y2Y0YjRkNTE1NWM3NjBiYzg1ZjdmZDc1MTEyZTM0M2I0NmM2YTBiM2E7cmVzcG9uc2VfaWQ6cmVzcF8wMjA3YzQ4NTcxMDMzOWQ2MDA2YjBlMmY2NTI2Yzg4MTk3OGVhZjE1Mzc4ZWEwYzIzMw==",
+  "created_at": 1796091749,
+  "error": null,
+  "incomplete_details": null,
+  "instructions": null,
+  "model": "gpt-6.2-sol",
+  "object": "response",
+  "output": [
+    {
+      "id": "ws_0207c485710339d6006b0e2f6607a881979b96d7a0df149da8",
+      "action": {
+        "type": "search",
+        "queries": [
+          "site:fergusonhome.com duravit 030549 3938155"
+        ],
+        "query": "site:fergusonhome.com duravit 030549 3938155",
+        "sources": [
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-030549-0hole/s1666394"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-030543-0hole/s1666393"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-039549-0hole/s1942751"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-033849-0hole/s1666428"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/collection/Duravit/Starck%203"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-toilet-seats/c114920?inv2=1"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-039555/s1865721"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit/c89730"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-bathroom-sinks/c89731"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/duravit-toilets/c89732"
+          },
+          {
+            "type": "url",
+            "url": "https://www.fergusonhome.com/all-duravit/c115202"
+          }
+        ]
+      },
+      "status": "completed",
+      "type": "web_search_call"
+    },
+    {
+      "id": "ws_0207c485710339d6006b0e2f684a1081978bc01be609a0ab71",
+      "action": {
+        "pattern": "3938155",
+        "type": "find_in_page",
+        "url": "https://www.fergusonhome.com/duravit-030549-0hole/s1666394"
+      },
+      "status": "completed",
+      "type": "web_search_call"
+    },
+    {
+      "id": "msg_0207c485710339d6006b0e2f69606c81979cc5eed4f04837d2",
+      "content": [
+        {
+          "annotations": [],
+          "text": "{\n  \"is_product\": true,\n  \"name\": \"Duravit Starck 3 20-7/8\\\" Rectangular Ceramic Undermount Bathroom Sink with Overflow and\",\n  \"url\": \"https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155\",\n  \"image\": null,\n  \"description\": \"Starck 3, designed by Philippe Starck delivers a timeless ceramics range through clear, functional design.\",\n  \"price\": {\n    \"current_text\": \"$140.99\",\n    \"regular_text\": \"$164.22\",\n    \"currency\": \"USD\",\n    \"state\": \"available\"\n  },\n  \"specs\": [\n    {\"group\": null, \"name\": \"Model\", \"value\": \"0305490017\"},\n    {\"group\": null, \"name\": \"Finish\", \"value\": \"White\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Basin Length\", \"value\": \"19.25 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Basin Width\", \"value\": \"14.375 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Faucet Centers\", \"value\": \"0 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Height\", \"value\": \"7.125 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Length\", \"value\": \"20.875 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Nominal Length\", \"value\": \"21 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Nominal Width\", \"value\": \"14 in.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Product Weight\", \"value\": \"17.9 lbs.\"},\n    {\"group\": \"Dimensions and Measurements\", \"name\": \"Width\", \"value\": \"14.375 in.\"},\n    {\"group\": \"Included Components\", \"name\": \"Drain Assembly Included\", \"value\": \"No\"},\n    {\"group\": \"Included Components\", \"name\": \"Faucet Included\", \"value\": \"No\"},\n    {\"group\": \"Included Components\", \"name\": \"Installation Hardware Included\", \"value\": \"Yes\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Corner Sink\", \"value\": \"No\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Drain Placement\", \"value\": \"Center\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Faucet Holes\", \"value\": \"0\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Installation Type\", \"value\": \"Undermount\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Material\", \"value\": \"Ceramic\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Number Of Basins\", \"value\": \"1\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Overflow\", \"value\": \"Yes\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Sink Shape\", \"value\": \"Rectangular\"},\n    {\"group\": \"Characteristics and Features\", \"name\": \"Theme\", \"value\": \"Traditional\"},\n    {\"group\": \"Warranty and Product Information\", \"name\": \"ADA\", \"value\": \"No\"},\n    {\"group\": \"Warranty and Product Information\", \"name\": \"Approved for Commercial Use\", \"value\": \"Yes\"},\n    {\"group\": \"Warranty and Product Information\", \"name\": \"Collection\", \"value\": \"Starck 3\"},\n    {\"group\": \"Warranty and Product Information\", \"name\": \"Commercial Warranty\", \"value\": \"5 Years\"},\n    {\"group\": \"Warranty and Product Information\", \"name\": \"Country Of Origin\", \"value\": \"Germany\"},\n    {\"group\": \"Warranty and Product Information\", \"name\": \"Manufacturer Warranty\", \"value\": \"5 Years\"}\n  ],\n  \"features\": [\n    \"Duravit covers residential and commercial use with five-year warranties.\",\n    \"Ceramic construction\",\n    \"Coordinates with other Starck 3 products\",\n    \"Installs underneath the countertop\",\n    \"Built-in overflow\",\n    \"Includes mounting hardware\"\n  ]\n}",
+          "type": "output_text",
+          "logprobs": []
+        }
+      ],
+      "role": "assistant",
+      "status": "completed",
+      "type": "message",
+      "phase": "final_answer"
+    }
+  ],
+  "parallel_tool_calls": true,
+  "temperature": 1.0,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "web_search",
+      "external_web_access": null,
+      "filters": {
+        "allowed_domains": [
+          "fergusonhome.com"
+        ]
+      },
+      "search_context_size": "medium",
+      "user_location": {
+        "city": null,
+        "country": "US",
+        "region": null,
+        "timezone": null,
+        "type": "approximate"
+      },
+      "return_token_budget": "default",
+      "search_content_types": [
+        "text"
+      ]
+    }
+  ],
+  "top_p": 0.98,
+  "max_output_tokens": 5000,
+  "previous_response_id": null,
+  "reasoning": {
+    "context": "all_turns",
+    "effort": "low",
+    "mode": "standard",
+    "summary": null
+  },
+  "status": "completed",
+  "text": {
+    "format": {
+      "type": "text"
+    },
+    "verbosity": "medium"
+  },
+  "truncation": "disabled",
+  "usage": {
+    "input_tokens": 11766,
+    "input_tokens_details": {
+      "audio_tokens": null,
+      "cached_tokens": 0,
+      "cached_tokens_details": null,
+      "image_tokens": null,
+      "text_tokens": null,
+      "video_tokens": null,
+      "cache_write_tokens": 4572
+    },
+    "output_tokens": 1018,
+    "output_tokens_details": {
+      "audio_tokens": null,
+      "reasoning_tokens": 117,
+      "text_tokens": null
+    },
+    "total_tokens": 12784
+  },
+  "access_programs": null,
+  "background": false,
+  "completed_at": 1796091757,
+  "content_filters": [
+    {
+      "blocked": false,
+      "source_type": "prompt",
+      "content_filter_raw": [],
+      "content_filter_results": {
+        "hate": {
+          "filtered": false,
+          "severity": "safe"
+        },
+        "sexual": {
+          "filtered": false,
+          "severity": "safe"
+        },
+        "violence": {
+          "filtered": false,
+          "severity": "safe"
+        },
+        "self_harm": {
+          "filtered": false,
+          "severity": "safe"
+        }
+      },
+      "content_filter_offsets": {
+        "start_offset": 0,
+        "end_offset": 20619,
+        "check_offset": 0
+      }
+    },
+    {
+      "blocked": false,
+      "source_type": "completion",
+      "content_filter_raw": [],
+      "content_filter_results": {
+        "hate": {
+          "filtered": false,
+          "severity": "safe"
+        },
+        "sexual": {
+          "filtered": false,
+          "severity": "safe"
+        },
+        "violence": {
+          "filtered": false,
+          "severity": "safe"
+        },
+        "self_harm": {
+          "filtered": false,
+          "severity": "safe"
+        }
+      },
+      "content_filter_offsets": {
+        "start_offset": 0,
+        "end_offset": 29082,
+        "check_offset": 0
+      }
+    }
+  ],
+  "frequency_penalty": 0.0,
+  "input_transformations": [],
+  "max_tool_calls": null,
+  "moderation": null,
+  "presence_penalty": 0.0,
+  "service_tier": "default",
+  "tool_usage": {
+    "image_gen": {
+      "input_tokens": 0,
+      "input_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 0
+      },
+      "output_tokens": 0,
+      "output_tokens_details": {
+        "image_tokens": 0,
+        "text_tokens": 0
+      },
+      "total_tokens": 0
+    },
+    "web_search": {
+      "num_requests": 1
+    }
+  },
+  "top_logprobs": 0,
+  "estimated_cost": {
+    "unit": "0.0709980000",
+    "irt": 21203.55,
+    "exchange_rate": 298650
+  }
+}

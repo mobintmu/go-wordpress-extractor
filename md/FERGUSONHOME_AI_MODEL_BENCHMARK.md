@@ -1,6 +1,15 @@
 # AvalAI model recommendation for Ferguson Home
 
-The Ferguson Home shortlist is `sonar-deep-research`, `sonar-reasoning-pro`, and `sonar-pro`. Ferguson Home currently uses `sonar-pro`, and `sonar` is the instance baseline. Mock tests verified model selection. Live extraction quality remains unmeasured.
+Ferguson Home uses `gpt-6.2-sol` through AvalAI Responses web search. The instance default is `sonar`. The Sonar shortlist below remains available for comparison. [Search Arena review and model results](FERGUSONHOME_SEARCH_ARENA_REVIEW.md)
+
+## GPT-6.2 Sol live checks
+
+| December 1, 2026 run | HTTP status | Time | Spec rows returned | Image |
+| --- | ---: | ---: | ---: | --- |
+| Direct Responses request | 200 | 9.9 s | 29, including all 27 reference rows | Missing |
+| Updated Go client | 200 | 9.8 s | 30 | Missing |
+
+Both runs included the matching Ferguson Home listing in the provider's search sources. The Go client call used the default 2,000-token output limit and reported 9,745 input tokens and 1,051 output tokens. Its 30 rows are a returned count. Exact fixture matches were counted for the direct run. Search can leave `image_url` empty even when the product and its specs are available. The HTML fixture contains the exact gallery URL for variant `3938155`. [Direct request](FERGUSONHOME_AVALAI_CURLS.md#gpt-62-sol), [Expected fixture](../testdata/sites/fergusonhome/duravit-starck-3-undermount-sink.json)
 
 ## Shortlisted models and pricing
 
@@ -18,11 +27,11 @@ With 1,000 uncached input tokens, 1,000 output tokens, and one medium-context se
 
 ## What to compare
 
-Use the [Duravit Starck 3 listing for variant `3938155`](https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155) with the full query string on every run. The [Ferguson Home config](../configs/sites/fergusonhome.com.json) uses `fetch.ai_fetch: web_search`. With AvalAI as the default engine, Ferguson Home selects `sonar-pro` through `fetch.ai_search_model`. The instance default is `APP_AI_CRAWLER_SEARCH_MODEL`. `APP_AI_CRAWLER_MODEL` selects the model for extraction from fetched HTML. Selector learning requires page HTML and is irrelevant to this search benchmark. [Search implementation](../internal/fetch/aiengine.go#L228)
+Use the [Duravit Starck 3 listing for variant `3938155`](https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155) with the full query string on every run. The [Ferguson Home config](../configs/sites/fergusonhome.com.json) uses `fetch.ai_fetch: web_search`. With AvalAI as the default engine, Ferguson Home selects `gpt-6.2-sol` through `fetch.ai_search_model`. The instance default is `APP_AI_CRAWLER_SEARCH_MODEL`. `APP_AI_CRAWLER_MODEL` selects the model for extraction from fetched HTML. Selector learning requires page HTML and is irrelevant to this search benchmark. [Search implementation](../internal/fetch/aiengine.go#L228)
 
-Measure all three shortlisted models on the same variant and include `sonar` as the baseline. Use the direct AvalAI requests to compare their raw responses. Use the local extractor to see which fields and citations the application actually returns. [Ferguson Home curl requests](FERGUSONHOME_AVALAI_CURLS.md)
+Compare `gpt-6.2-sol` and the three shortlisted Sonar models on the same variant, with `sonar` as the baseline. Use the direct AvalAI requests to inspect provider responses and the local extractor to compare normalized product fields. [Ferguson Home curl requests](FERGUSONHOME_AVALAI_CURLS.md)
 
-For a cross-provider comparison, give `deepseek-v4.1-flash` and `gemini-3.5-flash` the same saved page text and extraction prompt. That measures how well each model reads the same evidence. A live cross-provider comparison would need an explicit search integration and citation parsing for the chosen route, since the current search call is a plain Chat Completions request. [Saved HTML](../testdata/sites/fergusonhome/duravit-starck-3-undermount-sink.html), [AvalAI Gemini model card](https://docs.avalai.org/en/models/gemini-3.5-flash), [AvalAI search tools](https://docs.avalai.org/en/guides/tools)
+For a cross-provider comparison, give `deepseek-v4.1-flash` and `gemini-3.5-flash` the same saved page text and extraction prompt. That measures how well each model reads the same evidence. A live cross-provider comparison would need an explicit search integration and citation parsing for the chosen route, because search and citation formats vary by provider. [Saved HTML](../testdata/sites/fergusonhome/duravit-starck-3-undermount-sink.html), [AvalAI Gemini model card](https://docs.avalai.org/en/models/gemini-3.5-flash), [AvalAI search tools](https://docs.avalai.org/en/guides/tools)
 
 ## How to run the comparison
 
@@ -52,7 +61,7 @@ curl --silent --show-error --max-time 60 \
   --data '{"url":"https://www.fergusonhome.com/duravit-030549-0hole/s1666394?uid=3938155"}'
 ```
 
-Record `status`, `error.code`, `source.model`, `source.fetched_with`, `source.sources`, `source.tokens`, `duration_ms`, and the product fields. A successful search result requires a Ferguson Home citation and carries `AI_UNVERIFIED`. Check the cited listing and variant when scoring, since the crawler's citation check only verifies the source domain. The research browser could not read the live listing, so the saved fixture is the initial reference. [Search implementation](../internal/fetch/aiengine.go#L228)
+Record `status`, `error.code`, `source.model`, `source.fetched_with`, `source.sources`, `source.tokens`, `duration_ms`, and the product fields. A successful search result requires a Ferguson Home source and carries `AI_UNVERIFIED`. Check the listing and variant when scoring, since the crawler's source check verifies the domain. Use the saved fixture as the reference for the gallery URL and stable specs. [Search implementation](../internal/fetch/aiengine.go#L228)
 
 ## How to choose the winner
 

@@ -228,12 +228,13 @@ func (c *Client) Complete(ctx context.Context, msgs []Message, schemaName string
 // web search is disabled or unsupported by the provider.
 func (c *Client) SearchModel() string { return c.p.SearchModel }
 
-// CompleteWeb sends msgs to the provider's search model, which looks the
-// product up on the web itself. No response_format is sent: search models
-// such as Perplexity's sonar reject json_object. The answer's sources are
-// returned in Completion.Sources.
-func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message) (*Completion, *CallError) {
+// CompleteWeb sends msgs to the provider's search model and returns its sources.
+func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message, domains []string) (*Completion, *CallError) {
 	return c.observed(ctx, model, func() (*Completion, *CallError) {
+		if c.p.Name == ProviderAvalAI && model == "gpt-6.2-sol" {
+			return c.searchResponses(ctx, model, msgs, domains)
+		}
+		// Perplexity's Sonar models reject json_object on Chat Completions.
 		return c.complete(ctx, model, false, msgs, "", nil)
 	})
 }

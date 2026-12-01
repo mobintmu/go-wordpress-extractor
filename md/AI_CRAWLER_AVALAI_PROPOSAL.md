@@ -4,7 +4,7 @@ Status: implemented on 2026-11-17 (see "Implementation status" below) · all ope
 
 ## Implementation status
 
-Current AvalAI web-search settings, including the instance default and Ferguson Home's `sonar-pro` override, are documented in the [engine guide](ENGINES.md#per-site-avalai-search-model).
+Current AvalAI web-search settings, including the instance default and Ferguson Home's model override, are documented in the [engine guide](ENGINES.md#per-site-avalai-search-model).
 
 Built on 2026-11-17. Where the code differs from the sections below, the code and this list are what holds:
 

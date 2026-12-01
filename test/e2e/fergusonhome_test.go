@@ -166,6 +166,18 @@ func TestFergusonHome(t *testing.T) {
 		}
 	})
 
+	t.Run("main gallery image takes precedence over other product images", func(t *testing.T) {
+		const buySection = `<section id="pdp-buysection">`
+		html := fergusonReplace(t, page, buySection, buySection+`<img src="https://s3.img-b.com/product/duravit/other-finish.jpg">`)
+		path := "/gallery-test/s1666394"
+		s.Handle(path, html)
+		r := e.Extract(productURL(path) + "?uid=3938155")
+		r.Success(t)
+		if got := r.Str("product.image_url"); got != want["image_url"] {
+			t.Errorf("image_url = %q, want %q", got, want["image_url"])
+		}
+	})
+
 	// With a browser user agent, the http engine sends the headers that
 	// browser sends.
 	t.Run("the request looks like the browser it claims to be", func(t *testing.T) {

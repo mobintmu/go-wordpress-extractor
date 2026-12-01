@@ -386,8 +386,8 @@ The AI engines share an extraction pipeline and send the LLM call to AvalAI, Clo
 **`web_search`, step by step** (for sites that block every fetch, as fergusonhome.com does):
 
 1. The site is never contacted, and its `robots.txt` is not read. `source.site_contacted` is `false`.
-2. Only the URL is sent to the search model, with the web-search prompt (`prompt_version: web-1`). No `response_format` is sent: Perplexity's `sonar` rejects `json_object`.
-3. The model's sources (Perplexity's `citations` and `search_results`, or `url_citation` annotations) are returned in `source.sources`. **At least one source must be on the site's own domains**, or the answer is not used and the request fails with `SEARCH_NO_RESULT`.
+2. Only the URL is sent to the search model, with the web-search prompt (`prompt_version: web-2`). The prompt asks for evidence for the exact variant and the gallery URL as published. AvalAI routes `gpt-6.2-sol` through `/v1/responses` with `web_search` limited to the site's domains. Sonar uses Chat Completions with no `response_format`.
+3. `source.sources` contains provider-supplied URLs. Responses supplies them in completed `web_search_call` items and output `url_citation` annotations. Chat Completions supplies them through Perplexity's `citations` and `search_results` or message `url_citation` annotations. The crawler requires at least one source on the site's own domains. Without one it returns `SEARCH_NO_RESULT`.
 4. Citation markers such as `[1]` are removed from the values. Prices are still parsed by the Go price parser. A product URL on another domain is replaced by the requested URL.
 5. Nothing can be checked against the page, so every result has the warnings `AI_EXTRACTED` and `AI_UNVERIFIED`. Price and stock may be out of date. Fields the model did not return are listed with reason `NOT_IN_SEARCH_RESULTS`.
 6. Nothing is learned from a web search answer.
@@ -402,13 +402,15 @@ Set `fetch.ai_search_model` to an AvalAI model ID on a site with `fetch.ai_fetch
   "fetch": {
     "engine": "default",
     "ai_fetch": "web_search",
-    "ai_search_model": "sonar-pro",
+    "ai_search_model": "gpt-6.2-sol",
     "timeout_seconds": 30
   }
 }
 ```
 
 Omit `ai_search_model` to inherit `APP_AI_CRAWLER_SEARCH_MODEL`. The env setting `none` disables web search even when a site specifies a model. Each request uses the selected model for extraction and any JSON repair. A provider error is returned through the usual `AI_*` diagnostics. The response cache is keyed by model, so changing the model uses a separate cache entry.
+
+The Responses route requests `web_search_call.action.sources`, uses low reasoning effort, and applies `APP_AI_CRAWLER_MAX_OUTPUT_TOKENS` to the response. The Ferguson Home configuration has a 30-second fetch timeout. An image remains unavailable if the search response omits its URL. [Direct Responses request](FERGUSONHOME_AVALAI_CURLS.md#gpt-62-sol), [Live check results](FERGUSONHOME_AI_MODEL_BENCHMARK.md#gpt-62-sol-live-checks)
 
 #### Shared AI settings
 

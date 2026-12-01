@@ -126,7 +126,7 @@ func (e *AIEngine) Fetch(ctx context.Context, site *siteconfig.Site, target *url
 	page.AI = ai
 
 	ctx = aicrawler.WithCall(ctx, aicrawler.PurposeExtract, target.Hostname())
-	key := cacheKey(e.Name(), ai.Model, final.String(), clean.Text)
+	key := cacheKey(e.Name(), ai.Model, aicrawler.PromptVersion, final.String(), clean.Text)
 	if c, ok := e.cache.Get(key); ok {
 		e.client.CacheHit(ctx)
 		ai.Product, ai.Cached = c.Product, true
@@ -238,7 +238,7 @@ func (e *AIEngine) webSearch(ctx context.Context, site *siteconfig.Site, target 
 	page.AI = ai
 
 	ctx = aicrawler.WithCall(ctx, aicrawler.PurposeWeb, target.Hostname())
-	key := cacheKey(e.Name()+"/web", model, target.String(), "")
+	key := cacheKey(e.Name()+"/web", model, aicrawler.WebPromptVersion, target.String(), "")
 	if c, ok := e.cache.Get(key); ok {
 		e.client.CacheHit(ctx)
 		ai.Product, ai.Cached, ai.Sources = c.Product, true, c.Sources
@@ -252,7 +252,7 @@ func (e *AIEngine) webSearch(ctx context.Context, site *siteconfig.Site, target 
 		{Role: "user", Content: aicrawler.WebUserPrompt(target.String())},
 	}
 	prod, fail := e.askWith(ctx, msgs, ai, func(ctx context.Context, msgs []aicrawler.Message) (*aicrawler.Completion, *aicrawler.CallError) {
-		return e.client.CompleteWeb(ctx, model, msgs)
+		return e.client.CompleteWeb(ctx, model, msgs, site.Domains)
 	})
 	if fail != nil {
 		return page, fail
@@ -325,9 +325,9 @@ func checkPage(p *Page) *diagnose.Failure {
 
 // cacheKey includes the engine: the same model name on two providers is
 // not the same model.
-func cacheKey(engine, model, pageURL, text string) string {
+func cacheKey(engine, model, promptVersion, pageURL, text string) string {
 	h := sha256.New()
-	for _, s := range []string{engine, model, aicrawler.PromptVersion, pageURL, text} {
+	for _, s := range []string{engine, model, promptVersion, pageURL, text} {
 		h.Write([]byte(s))
 		h.Write([]byte{0})
 	}

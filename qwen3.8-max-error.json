@@ -1,0 +1,9 @@
+{
+  "error": {
+    "message": "An error occurred while processing your request. Please check your parameters and try again. Please contact support at support@avalai.ir and include the request ID 01a22f55-beef-7480-a73c-b8c3ac2650ce in your email if you believe this is an error.",
+    "type": "invalid_request",
+    "param": null,
+    "code": "invalid_request",
+    "request_id": "01a22f55-beef-7480-a73c-b8c3ac2650ce"
+  }
+}
