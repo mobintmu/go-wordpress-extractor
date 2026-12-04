@@ -152,14 +152,12 @@ func TestAICrawlerWebSearch(t *testing.T) {
 	}
 }
 
-func TestFergusonHomeWebSearchModel(t *testing.T) {
+func TestFergusonHomeGeminiWebSearchModel(t *testing.T) {
 	const fergusonHost = "fergusonhome.com"
+	const fergusonModel = "gemini-4-carbon"
 	config := fergusonConfig(t)
 	fetch := config["fetch"].(map[string]any)
-	fergusonModel, _ := fetch["ai_search_model"].(string)
-	if fergusonModel != "gemini-4-carbon" {
-		t.Fatalf("Ferguson Home configured model = %q, want gemini-4-carbon", fergusonModel)
-	}
+	fetch["ai_search_model"] = fergusonModel
 	fergusonURL := "https://www." + fergusonHost + fergusonPath + "?uid=3938155"
 	llm := newFakeLLM(t)
 	var lookups atomic.Int32
@@ -300,15 +298,16 @@ func TestFergusonHomeResponsesOutput(t *testing.T) {
 			llm.respondResponses = func(w http.ResponseWriter, c llmCall, n int) {
 				tc.response.write(t, w, c.Model)
 			}
-			config := fergusonConfig(t)
-			config["fetch"].(map[string]any)["ai_search_model"] = "gpt-6.2-sol"
-			e := Start(t, Options{Env: webEnv(llm, nil), ExtraSites: map[string]map[string]any{host: config}})
+			e := Start(t, Options{Env: webEnv(llm, nil), ExtraSites: map[string]map[string]any{host: fergusonConfig(t)}})
 			tc.check(t, e.Extract(target))
 			calls := llm.Calls()
 			if len(calls) != 1 {
 				t.Fatalf("model calls = %d, want one", len(calls))
 			}
 			search := calls[0]
+			if search.Model != "gpt-6-luna" || search.Path != "/v1/responses" {
+				t.Errorf("model = %q, path = %q, want gpt-6-luna on /v1/responses", search.Model, search.Path)
+			}
 			if search.System != aicrawler.WebSystemPrompt || search.User != aicrawler.WebUserPrompt(target) {
 				t.Errorf("Responses request did not contain the web-search prompt for %s", target)
 			}

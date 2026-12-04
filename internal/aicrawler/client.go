@@ -236,7 +236,7 @@ func (c *Client) CompleteWeb(ctx context.Context, model string, msgs []Message, 
 			switch model {
 			case "gemini-4-carbon":
 				return c.searchWithGemini(ctx, model, msgs, target)
-			case "gpt-6.2-sol":
+			case "gpt-6.2-sol", "gpt-6-luna":
 				return c.searchResponses(ctx, model, msgs, domains)
 			}
 		}
