@@ -21,6 +21,7 @@ import (
 
 	"go-wordpress/internal/apikey"
 	"go-wordpress/internal/app"
+	"go-wordpress/internal/extract"
 	"go-wordpress/internal/fetch"
 	"go-wordpress/internal/server/drain"
 
@@ -62,6 +63,8 @@ type Options struct {
 	Env   map[string]string // extra APP_* variables
 	Fetch func(*fetch.Options)
 	Log   *zap.Logger // optional logger for assertions
+	// Engines replaces the fetch strategies while retaining the real router.
+	Engines []fetch.Engine
 	// SearchEndpoints points search engines at the fake shop. It returns
 	// engine name -> base URL, built from the shop once it is listening.
 	SearchEndpoints func(*Shop) map[string]string
@@ -116,7 +119,7 @@ func Start(t *testing.T, o Options) *Env {
 	if log == nil {
 		log = zap.NewNop()
 	}
-	e.app = app.NewApp(
+	appOptions := []fx.Option{
 		fx.NopLogger,
 		fx.Decorate(func(*zap.Logger) *zap.Logger { return log }),
 		fx.Decorate(func(opts fetch.Options) fetch.Options {
@@ -133,7 +136,13 @@ func Start(t *testing.T, o Options) *Env {
 			return opts
 		}),
 		fx.Populate(&e.Drain),
-	)
+	}
+	if len(o.Engines) > 0 {
+		appOptions = append(appOptions, fx.Decorate(func() extract.Fetcher {
+			return fetch.NewRouter(o.Engines...)
+		}))
+	}
+	e.app = app.NewApp(appOptions...)
 	if err := e.app.Err(); err != nil {
 		t.Fatalf("build app: %v", err)
 	}
