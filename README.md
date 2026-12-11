@@ -19,6 +19,8 @@ GET  /health, /ready   public
 GET  /swagger/index.html   operator credentials (HTTP Basic); off unless configured
 ```
 
+The `channel3` engine looks up a configured product URL through Channel3 and returns the product fields available from the provider. Select it for an individual URL in `configs/sites/`. [Channel3 setup and API examples](md/CHANNEL3_ENGINE_PROPOSAL.md)
+
 ## Documentation
 
 | File | What it covers |
@@ -30,13 +32,14 @@ GET  /swagger/index.html   operator credentials (HTTP Basic); off unless configu
 | [CURL_EXAMPLES.md](md/CURL_EXAMPLES.md) | Try example extraction requests for individual websites or run them in bulk. |
 | [websites.md](md/websites.md) | Look up supported websites, their platforms, currencies, and fetch engines. |
 | [add-site-engines.md](md/add-site-engines.md) | See which engine each site config selects and why it uses that engine. |
-| [ENGINES.md](md/ENGINES.md) | Compare fetch engines and see how per-site rules and default engine selection work. |
+| [ENGINES.md](md/ENGINES.md) | Compare fetch engines and see how product overrides and site defaults work. |
 | [browser-engine.md](md/browser-engine.md) | Install, configure, and troubleshoot the Playwright browser engine and Xvfb. |
 | [OUTBOUND_PROXY.md](md/OUTBOUND_PROXY.md) | Understand outbound HTTP proxy settings, DNS resolution, and SSRF checks. |
 | [SYNC_EXTRACTION_PROPOSAL.md](md/SYNC_EXTRACTION_PROPOSAL.md) | Read the design for stateless HTTP extraction, file-based configuration, and error reporting. |
 | <img src="md/SYNC_EXTRACTION_BIG_PICTURE.png" alt="Synchronous extraction service diagram" width="440"> | Overview of the synchronous extraction service. |
-| <img src="md/fetch-engine-strategy.svg" alt="Fetch engine selection diagram" width="440"> | How the fetch router selects an engine from each site config. |
+| <img src="md/fetch-engine-strategy.svg" alt="Fetch engine selection diagram" width="440"> | How the router selects a product override or the site engine. |
 | [real-chrome-playwright.md](md/real-chrome-playwright.md) | Read the original proposal for rendering JavaScript pages with Playwright and Chrome. |
+| [CHANNEL3_ENGINE_PROPOSAL.md](md/CHANNEL3_ENGINE_PROPOSAL.md) | Configure Channel3, select a product URL, and run mock or live E2E tests. |
 | [SEARCH_ENGINE_PROPOSAL.md](md/SEARCH_ENGINE_PROPOSAL.md) | Read the design for DuckDuckGo and Brave search engines and per-site engine selection. |
 | [METAWEBSEARCH_ENGINE_PROPOSAL.md](md/METAWEBSEARCH_ENGINE_PROPOSAL.md) | Read the design for Mojeek, Yahoo, and Yandex search engines using `metawebsearch`. |
 | [AI_CRAWLER_GAPGPT.md](md/AI_CRAWLER_GAPGPT.md) | Configure GapGPT credentials, select the engine and test its API connection. |
@@ -55,7 +58,7 @@ configs/                schema/, templates/ (woocommerce, woodmart, prestashop),
 internal/apikey         Key format, HMAC hashing, .env and JSON key files, reload, middleware
 internal/siteconfig     Loader, template merge, validation, registry with hot reload
 internal/extract        Pipeline (config, fetch, page_check, extract, normalize, validate) and handler
-internal/fetch          Fetch engines (http/Colly, browser, search, AI) and router; SSRF-safe dialer, retries, redirects, size limit
+internal/fetch          Fetch engines (http/Colly, browser, search, AI, Channel3) and router; SSRF-safe dialer, retries, redirects, size limit
 internal/fetch/search   DuckDuckGo, Brave, Mojeek, Yahoo and Yandex providers, URL matching, query building
 internal/aicrawler      LLM client (openai-go) with provider profiles (AvalAI, Cloudflare AI Gateway), page cleaner, prompts, cache
 internal/sites          GET /api/v1/sites (site list, default rule, default AI engine)
@@ -162,7 +165,9 @@ go run ./cmd/sitectl test                              # run all fixtures offlin
 go run ./cmd/sitectl coverage                          # sites, status, version, template, fixtures
 ```
 
-Every command accepts `--json`. Every enabled site needs at least one fixture; `sitectl test` fails otherwise.
+Every command accepts `--json`. Enabled sites that use saved page fixtures need at least one. Sites using Channel3 as their site-wide engine are exempt from the HTML fixture requirement.
+
+Use `fetch.engine` for the site default and `fetch.product_engines` for exact product URLs, including variant query parameters. A product override selects one engine for the request. Check the effective engine in `source.engine`. [Product engine configuration](md/ENGINES.md#23-the-fetch-block)
 
 The two fixture sets in `testdata/sites/` were written by hand from typical WoodMart and PrestaShop markup. Replace them with real pages using `sitectl fixture` before relying on the selectors.
 
@@ -193,7 +198,7 @@ docker compose run --rm apikey generate-pepper
 
 ## Responsible use
 
-This service downloads product pages from shop websites. When a search engine is enabled, it also sends queries to third-party search services. Whoever runs an instance decides which websites and services it contacts, and is responsible for that use.
+This service downloads product pages from shop websites. Search engines send queries to third-party search services. Channel3 sends the requested product URL to its lookup API. Whoever runs an instance decides which websites and services it contacts, and is responsible for that use.
 
 **The license covers this code only.** The MIT license ([LICENSE](LICENSE)) lets you use, copy and change the code in this repository. It gives you no rights to the websites listed in `configs/sites/` or their content, or to the services of DuckDuckGo, Brave, Mojeek, Yahoo, Yandex or any other provider. Those rights can only come from the website owners and the providers, under their own terms.
 
@@ -214,6 +219,7 @@ This service downloads product pages from shop websites. When a search engine is
 | `browser` | Yes, in a real Chrome browser | Runs the page's JavaScript like a normal visitor's browser. This can get past some anti-bot checks, for example Cloudflare's "Just a moment..." page. Some websites' terms forbid this, so check before you use it for a site |
 | `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt` | Yes, with plain HTTP requests (Chrome for JavaScript pages when the browser engine is on) | Always follows `robots.txt` for hosts without a config. Sends the cleaned page to the AI provider (AvalAI, Cloudflare AI Gateway or GapGPT). The one named by `APP_DEFAULT_ENGINE` serves any host without a rule |
 | `default` (in a site config) | Follows `APP_DEFAULT_ENGINE` | The site uses the same AI engine as the built-in rule for hosts without a config (`ai-crawler-avalai`, `ai-crawler-cloudflare` or `ai-crawler-gapgpt`). With `APP_DEFAULT_ENGINE=none` (or the AI crawler off) a request for the site fails with `ENGINE_UNAVAILABLE` |
+| `channel3` | Channel3 can contact the site when real-time lookup is enabled | The extractor sends one product URL to Channel3 and maps the structured response |
 | `duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex` | No | Sends search queries to the provider only, and builds the product from the search result. The queries carry the honest `APP_SEARCH_USER_AGENT`; the service never pretends to be a browser and never retries a block |
 
 **No affiliation.** DuckDuckGo, Brave, Mojeek, Yahoo, Yandex, and the shop names used in `configs/sites/` are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
@@ -455,6 +461,11 @@ func pick(nodes []Node, site string) *Node {
 | `APP_YAHOO_MIN_INTERVAL_MS` | `3000` | Minimum time between two Yahoo queries |
 | `APP_YANDEX_ENABLED` | `false` | Turn on the `yandex` engine (Yandex's results page). No key. Its own switch, so an operator who does not want Yandex traffic leaves it off |
 | `APP_YANDEX_MIN_INTERVAL_MS` | `3000` | Minimum time between two Yandex queries |
+| `APP_CHANNEL3_ENABLED` | `false` | Enable the `channel3` engine. Startup requires a key when enabled |
+| `APP_CHANNEL3_API_KEY` | none | **Secret.** Channel3 provider key. Takes precedence over the key file |
+| `APP_CHANNEL3_API_KEY_FILE` | none | File containing only the Channel3 key, such as `/app/secrets/channel3_api_key` in Compose |
+| `APP_CHANNEL3_TIMEOUT` | `20s` | Lookup timeout, bounded by the site fetch timeout and the remaining request deadline |
+| `APP_CHANNEL3_MIN_INTERVAL_MS` | `250` | Minimum gap between lookup starts across sites in one process. Accepts 0–60000 |
 | `APP_DEFAULT_ENGINE` | `ai-crawler-avalai` with the AI crawler on, `none` with it off | Engine for any host with no site config and no active learned config: `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt` or `none` (`SITE_NOT_CONFIGURED`). A site config can set `fetch.engine: default` to follow the same engine. The app does not start if it names an engine that is not configured, or an engine that needs selectors (`http`, `browser`, search). It replaced `APP_AI_CRAWLER_DEFAULT_RULE` (`true` → `ai-crawler-avalai`, `false` → `none`); the app does not start while that is still set |
 | `APP_AI_CRAWLER_ENABLED` | `false` | Turn the AI engines on. Each engine is on when its own settings are complete: AvalAI needs a key, Cloudflare an account id and a token. With it on and no engine configured, the app does not start |
 | `APP_AI_CRAWLER_BASE_URL` | `https://api.avalai.ir/v1` | AvalAI: OpenAI-compatible API base. Must be `https` (plain `http` only for localhost) |
@@ -496,12 +507,13 @@ The shared AI settings (`TIMEOUT`, `MAX_INPUT_CHARS`, `MAX_OUTPUT_TOKENS`, `TEMP
 
 ### Fetch engines
 
-Each site picks how its pages are fetched with `fetch.engine` in its config (Strategy pattern: `fetch.Engine` is the interface, `fetch.Router` picks the engine per request):
+The router checks `fetch.product_engines` for an exact product URL, then uses `fetch.engine` for URLs without an override.
 
 | `fetch.engine` | Engine | Use for |
 |---|---|---|
 | `http` (default) | `fetch.Fetcher`: Colly over Go's HTTP client | Server-rendered pages. Fast (under 1 s), small memory |
 | `browser` | `fetch.BrowserFetcher`: Playwright drives Chrome | Pages rendered by JavaScript (`JS_RENDERED_PAGE`). 3-10 s per page |
+| `channel3` | `fetch.Channel3Fetcher` calls the Channel3 URL lookup API | Structured product data with optional fields |
 | `duckduckgo` | `fetch.SearchFetcher` with DuckDuckGo's HTML results page | Sites behind bot protection that should not be fetched at all. Never contacts the site. About 1-3 s |
 | `brave` | `fetch.SearchFetcher` with the Brave Search API | The same, through a paid, licensed API with your own key |
 | `ai-crawler-avalai` | `fetch.AIEngine`: fetches with `http` (or `browser`), then an LLM on AvalAI reads the page | Hosts without a site config (default rule), or sites whose layout changes often. 3-15 s, costs tokens |
@@ -509,9 +521,15 @@ Each site picks how its pages are fetched with `fetch.engine` in its config (Str
 | `ai-crawler-gapgpt` | `fetch.AIEngine` sends the cleaned page to GapGPT over Chat Completions | Page-based extraction with a GapGPT API key |
 | `mojeek`, `yahoo`, `yandex` | `fetch.SearchFetcher` with that engine's HTML results page, parsed by [`github.com/jcalvert/metawebsearch`](https://github.com/jcalvert/metawebsearch) | The same, through other indexes (Mojeek's own, Bing's through Yahoo, Yandex's own). No key. Each engine has its own switch |
 
-Every engine is described in [md/ENGINES.md](md/ENGINES.md). A site can also list `alternate_engines` (search engines only). The router uses the first engine from `[engine, ...alternate_engines]` that is enabled on the instance. That choice is made once per request: a failed fetch is never retried on another engine, and a request never switches from `http` or `browser` to search.
+Every engine is described in [md/ENGINES.md](md/ENGINES.md). A product override uses only its selected engine. For requests using a site-wide search engine, the router checks `alternate_engines` only when that site engine is disabled. A Channel3 error returns `status: "failed"` directly.
 
 All of Chrome's traffic goes through an in-process egress proxy that dials with the same SSRF checks and outbound proxy as the `http` engine. Build the image with Chrome with `docker build --target runtime-browser .`. See [md/browser-engine.md](md/browser-engine.md) for how to run, start and stop it, and [md/real-chrome-playwright.md](md/real-chrome-playwright.md) for the design. For local development without a Chrome window on screen, start the server with `./deploy.sh dev` (`xvfb-run -a go run ./cmd/server`).
+
+### Channel3 URL lookup
+
+Enable Channel3 with `sudo ./deploy.sh channel3 enable` or option 10 in `./menu.sh`, then restart the server. For manual setup, set `APP_CHANNEL3_ENABLED=true` and configure the provider key. Add the product URL to `fetch.product_engines` in its site file, or set `fetch.engine: "channel3"` to use it site-wide. Lookup is catalog-only by default. Set `fetch.channel3_realtime_fetch: true` to allow live retrieval for stale or uncatalogued URLs on that site. [Configuration and curl examples](md/CHANNEL3_ENGINE_PROPOSAL.md#request-and-response-examples)
+
+A returned product object is a success even when all extracted fields are missing. Channel3 responses use `source.engine: "channel3"` and `source.site_contacted: false`. Failures include the upstream status and retry timing when available in `evidence.channel3`. Prometheus exposes lookup duration and count through `extract_channel3_lookup_duration_seconds`, with upstream status and failure-code labels. [Response and failure examples](md/CHANNEL3_ENGINE_PROPOSAL.md#failure-behavior)
 
 ### Search engines (duckduckgo, brave, mojeek, yahoo, yandex)
 
@@ -635,12 +653,13 @@ To use `gpt-6.2-sol` for Ferguson Home, set its `fetch.ai_search_model` override
 
 ### Response: completeness and unavailable_fields
 
-For every engine, the response returns whatever product data was found and lists every field that was not in `unavailable_fields` (an array in the JSON body; the HTTP status stays 200). The fields checked are `image_url`, `description`, `price`, `availability` and `specs` (and `title` when a failed result carries `partial.product`):
+For every engine, the response returns whatever product data was found and lists every field that was not in `unavailable_fields` (an array in the JSON body; the HTTP status stays 200). The fields checked are `image_url`, `description`, `price`, `availability` and `specs`. Channel3 also tracks a missing `title` on successful lookups.
 
 | Reason | Meaning |
 |---|---|
 | `NOT_ON_PAGE` | The page was fetched, but the field was not on it (`http`, `browser`) |
 | `NOT_IN_SEARCH_RESULTS` | The search result does not include it (`duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`) |
+| `NOT_IN_CHANNEL3_RESPONSE` | Channel3 supplied no usable value for the field |
 | `NOT_CONFIGURED` | The site config does not extract it for this site |
 | `AI_NOT_GROUNDED` | The AI crawler returned a value that is not on the page, so it was left out (`ai-crawler-avalai`, `ai-crawler-cloudflare`) |
 
@@ -750,6 +769,14 @@ go test -coverpkg=./internal/... -coverprofile=coverage.out ./... && go tool cov
 ```
 
 The end-to-end suite starts the real Fx application on a free port with temporary config and key files, and points it at a local fake shop. A test resolver maps hostnames such as `shop.test` to that shop, so redirects, SSRF checks, TLS errors, and DNS failures are all exercised without the internet. It covers every failure code, every price state, request validation, authentication, capacity and per-site limits, per-site delay, cancellation, deadlines, draining, operator endpoints, HTTPS, hot reload of keys and sites, and the `apikey` CLI. Every response in the suite is validated against the generated Swagger doc, and properties missing from it fail the test. `TestSwaggerDocsUpToDate` fails when `docs/` was not regenerated after an annotation or type change (it is skipped if `swag` is not installed).
+
+The [Channel3 mock E2E tests](test/e2e/channel3_mock_test.go) cover per-product routing, partial results and failures. With `CHANNEL3_API_KEY` already exported, run the [live E2E suite](test/e2e/channel3_live_test.go) against the real extractor endpoint:
+
+```bash
+CHANNEL3_LIVE_TEST=1 go test ./test/e2e -run '^TestChannel3Live$' -count=1 -v
+```
+
+The live suite makes one real-time lookup for Ferguson Home and one catalog-only lookup for West Elm.
 
 ## Docker
 

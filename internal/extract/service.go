@@ -136,6 +136,9 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 		s.fail(resp, fail, evidenceFrom(page))
 		return resp, nil
 	}
+	if page.Channel3 != nil {
+		return s.finishChannel3(resp, page.Channel3, target), nil
+	}
 	if page.Search != nil {
 		return s.finishSearch(resp, site, file, page), nil
 	}
@@ -164,7 +167,7 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 			"The request's time limit was reached while parsing the page.").At(diagnose.StageExtract), evidenceFrom(page))
 		return resp, nil
 	}
-	if out.failure != nil && entry.Origin == siteconfig.OriginLearned && selectorFailure(out.failure.Code) {
+	if out.failure != nil && entry.Origin == siteconfig.OriginLearned && site.Fetch.ProductEngines[target.String()] == "" && selectorFailure(out.failure.Code) {
 		// The learned selectors failed: count it, and let the AI crawler
 		// answer this request so the client still gets a product.
 		s.learner.Result(entry, false)
@@ -301,7 +304,7 @@ func sourceOf(p *fetch.Page) *Source {
 	if p == nil || p.Engine == "" {
 		return nil
 	}
-	src := &Source{Engine: p.Engine, SiteContacted: !siteconfig.IsSearchEngine(p.Engine)}
+	src := &Source{Engine: p.Engine, SiteContacted: !siteconfig.IsSearchEngine(p.Engine) && p.Engine != siteconfig.EngineChannel3}
 	if a := p.AI; a != nil {
 		src.Model, src.PromptVersion, src.FetchedWith, src.Cached = a.Model, a.PromptVersion, a.FetchedWith, a.Cached
 		if a.FetchedWith == siteconfig.AIFetchWebSearch {
@@ -351,6 +354,12 @@ func evidenceFrom(p *fetch.Page) *diagnose.Evidence {
 		return ev
 	}
 	ev.FailedURL = p.RequestedURL
+	if p.Engine == siteconfig.EngineChannel3 {
+		ev.Channel3 = &diagnose.Channel3Evidence{
+			HTTPStatus: p.Status, Attempts: p.Attempts, RetryAfter: p.Headers.Get("Retry-After"),
+		}
+		return ev
+	}
 	if p.Search != nil {
 		// The site was not contacted: only the search is evidence.
 		ev.Search = p.Search.Evidence()

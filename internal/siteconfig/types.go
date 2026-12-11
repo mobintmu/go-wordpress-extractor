@@ -111,6 +111,9 @@ const (
 	// site. When APP_DEFAULT_ENGINE is none the site keeps "default" and a
 	// request for it fails with ENGINE_UNAVAILABLE.
 	EngineDefault = "default"
+
+	// EngineChannel3 resolves a product URL through the Channel3 API.
+	EngineChannel3 = "channel3"
 )
 
 // AIFetchWebSearch is the fetch.ai_fetch value that never contacts the
@@ -173,6 +176,9 @@ type Fetch struct {
 	// AI engine ("ai-crawler-avalai" or "ai-crawler-cloudflare"), or
 	// "default" (the AI engine APP_DEFAULT_ENGINE names).
 	Engine string `json:"engine"`
+	// ProductEngines selects one engine for each normalized product URL.
+	ProductEngines        map[string]string `json:"product_engines,omitempty"`
+	Channel3RealtimeFetch bool              `json:"channel3_realtime_fetch,omitempty"`
 	// AlternateEngines are used, in order, when Engine is not enabled on
 	// the instance. The choice is made once per request; a failed fetch is
 	// never retried on another engine. Only search engines may be listed.
@@ -355,7 +361,7 @@ func (s *Site) LimitKey() string {
 // A search engine, or an AI engine with ai_fetch "web_search", never
 // contacts the site, so there is no page to save as a fixture.
 func (s *Site) NeedsFixture() bool {
-	if IsSearchEngine(s.Fetch.Engine) {
+	if IsSearchEngine(s.Fetch.Engine) || s.Fetch.Engine == EngineChannel3 {
 		return false
 	}
 	return !(s.IsAI() && s.Fetch.AIFetch == AIFetchWebSearch)
@@ -392,6 +398,9 @@ func (s *Site) Engines() []string {
 // by Validate. It is never nil for a validated search site.
 func (s *Site) SearchSettings() Search {
 	if s.Fetch.Search == nil {
+		if IsSearchEngine(s.Fetch.Engine) {
+			return Search{Region: "wt-wt", Queries: []string{QuerySiteSlug, QueryURL}}
+		}
 		return Search{}
 	}
 	return *s.Fetch.Search

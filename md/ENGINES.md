@@ -1,9 +1,9 @@
 # Rules and fetch engines
 
-This page is the reference for how the product extractor decides **which rule** serves a URL and **which engine** fetches it, with every setting each engine reads. It reflects the code and the site configs as of 2026-11-22.
+This page is the reference for how the product extractor decides **which rule** serves a URL and **which engine** fetches it, with every setting each engine reads. The engine reference describes the current code. The dated table in section 4 is a site configuration snapshot.
 
 - A **rule** says how to read one host: a site config in `configs/sites/`, a learned config in `configs/learned/`, or the built-in default rule.
-- An **engine** gets the product data for a rule: it fetches the page (`http`, `browser`), asks a search engine (`duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`), or asks an LLM (`ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`). A site config can also set `fetch.engine` to `default`, which follows `APP_DEFAULT_ENGINE` (one of the two AI engines).
+- An **engine** gets the product data for a rule: it fetches the page (`http`, `browser`), asks a search engine (`duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`), looks up a product in Channel3 (`channel3`), or asks an LLM (`ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`). A site config can also set `fetch.engine` to `default`, which follows `APP_DEFAULT_ENGINE` (one of the configured AI engines).
 
 Settings come from two places:
 
@@ -28,11 +28,13 @@ History: `mojeek`, `yahoo` and `yandex` were added on 2026-11-14 ([METAWEBSEARCH
 | `mojeek` | Search results page | **No** | Partial | No | About 1 s | `APP_MOJEEK_ENABLED` |
 | `yahoo` | Search results page (Bing index) | **No** | Partial | No | About 1 s | `APP_YAHOO_ENABLED` |
 | `yandex` | Search results page | **No** | Partial | No | About 1 s | `APP_YANDEX_ENABLED` |
+| `channel3` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | `APP_CHANNEL3_ENABLED` + key |
 
-There are three kinds of engine:
+The engines use four approaches.
 
 - **Page fetch engines** (`http`, `browser`) download the page and run the site config's CSS selectors on it. They can return every field, but each site needs selectors.
 - **Search engines** never send a request to the shop. They look the product URL up and build the product from the matching result: title, URL and snippet only. The response is `"completeness": "partial"`, and price, image and specs are listed in `unavailable_fields` with reason `NOT_IN_SEARCH_RESULTS`.
+- **Channel3** sends the URL to a structured product lookup API. Available fields are mapped into the standard extraction response.
 - **AI engines** need no selectors. They fetch the page, clean it and ask an LLM for the product as JSON. Every value must appear on the page, or it is dropped (`AI_NOT_GROUNDED`). With `ai_fetch: "web_search"` the site is never contacted: the provider's search model looks the product up instead, and the values are unverified (`AI_UNVERIFIED`).
 
 ---
@@ -45,7 +47,7 @@ For each request, the host of the URL (`www.` included or not, as listed in `dom
 
 | # | Rule | Where | `config_origin` | Engine |
 |---|---|---|---|---|
-| 1 | **Site config** | `configs/sites/<domain>.json`, written by a person | `config` | `fetch.engine` (default `http`; `default` = `APP_DEFAULT_ENGINE`) |
+| 1 | **Site config** | `configs/sites/<domain>.json`, written by a person | `config` | Exact URL in `fetch.product_engines`, then `fetch.engine` (default `http`; `default` = `APP_DEFAULT_ENGINE`) |
 | 2 | **Active learned config** | `configs/learned/<domain>.json`, written by the AI crawler, with `learned.status: "active"` | `learned` | `http` or `browser`, with learned selectors |
 | 3 | **Default rule** `ai-crawler-default` | Built in | `default` | `APP_DEFAULT_ENGINE` |
 | — | Nothing | — | — | Fails with `SITE_NOT_CONFIGURED` (`APP_DEFAULT_ENGINE=none`) |
@@ -61,7 +63,11 @@ flowchart TD
     B --> M{pages.product.match<br/>matches the path?}
     L --> M
     M -->|no| NP[NOT_PRODUCT_URL]
-    M -->|yes| C{fetch.engine enabled<br/>on this instance?}
+    M -->|yes| P{Product URL override?}
+    P -->|yes| O{Selected engine enabled?}
+    P -->|no| C{fetch.engine enabled<br/>on this instance?}
+    O -->|yes| H
+    O -->|no| G
     D --> C
     C -->|yes| E[Use fetch.engine]
     C -->|no| AE{First enabled entry in<br/>fetch.alternate_engines?}
@@ -73,7 +79,7 @@ flowchart TD
 
 - A site config with `"enabled": false` answers `SITE_DISABLED`. A config that fails validation answers `CONFIG_INVALID`. In both cases the request does not fall through to a learned config or the default rule.
 - `configs/active_sites.json` only decides which sites `GET /api/v1/sites` lists. A site that is not listed there is still served.
-- The engine is chosen once, before the fetch. A failure is returned as it is and is never retried on another engine. The one exception is a learned config whose selectors fail: that request is answered again by an AI engine (section 2.4).
+- An explicit product override selects one engine. The router returns its result directly and reports `ENGINE_UNAVAILABLE` if the engine is disabled. A learned config using its site-level engine can still invoke its AI engine when its selectors fail (section 2.4).
 - The response says which rule and engine served it: `site_id`, `config_version`, `config_origin`, and `source.engine`.
 
 ### 2.2 Site configs (`configs/sites/`)
@@ -93,18 +99,18 @@ One JSON file per site, checked against [configs/schema/site-config.v1.json](../
 | `fetch` | No | How the page is fetched: the engine and its settings (section 2.3) |
 | `locale` | No | Price unit and words (below) |
 | `pages.product` | Yes | Which URLs are products, and the selectors |
-| `validation.required_fields` | No (default `["title"]`) | Fields that must be found, or the request fails with `REQUIRED_FIELD_MISSING` |
+| `validation.required_fields` | No (default `["title"]`) | Fields that must be found when the engine enforces required fields. All extracted Channel3 fields are optional |
 | `$comment` | No | Free text. Use it to record why the config looks the way it does |
 
 **`locale`:**
 
 | Key | Default | Meaning |
 |---|---|---|
-| `price_unit` | `toman` | `toman` or `rial` (returned as `IRT` in toman; rial is divided by 10), `usd` or `eur` (returned in cents), or `auto` (AI engines only: the currency is read from each page) |
+| `price_unit` | `toman` | `toman` or `rial` (returned as `IRT` in toman; rial is divided by 10), `usd` or `eur` (returned in cents), or `auto` for AI or site-wide Channel3 without HTTP/browser product overrides. Channel3 reads the currency from the returned offer |
 | `currency_words` | — | Words and signs that mark a price, for example `["$", "USD"]` or `["ریال", "تومان"]` |
 | `call_for_price_words` | — | Texts that mean "call for price" (`price.state: call_for_price`) |
 
-**`pages.product`** (selectors are used by `http`, `browser` and learned configs; AI engines and search engines need only `match`):
+**`pages.product`** (Channel3 uses the path matcher. Page-based engines use selectors):
 
 | Key | Meaning |
 |---|---|
@@ -116,7 +122,7 @@ One JSON file per site, checked against [configs/schema/site-config.v1.json](../
 | `specs` | Name/value pairs. `layout` is `rows` (default: each `row` holds a `name` and a `value`) or `siblings` (as in `<dt>`/`<dd>`). `group` and `title` read grouped tables, `separator` joins list values, and `exclude` drops text such as tooltips |
 | `features.selector` | Short bullet points, one per matched element |
 
-Every value is normalized (digits, spaces, prices parsed by the Go price parser), and every field that was not found is listed in `unavailable_fields`.
+Each engine normalizes the data it returns and reports missing tracked fields in `unavailable_fields`.
 
 ### 2.3 The `fetch` block
 
@@ -124,8 +130,10 @@ Each key applies to some engines only. A key that does not apply to the selected
 
 | Key | Default | Applies to | Meaning |
 |---|---|---|---|
-| `engine` | `http` | All | `http`, `browser`, `duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`, `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`, or `default` (follows `APP_DEFAULT_ENGINE`) |
-| `alternate_engines` | — | Search engines only | Other search engines, used in order **only when `engine` is not enabled on the instance**. Not a retry |
+| `engine` | `http` | All | `http`, `browser`, `duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`, `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`, `channel3`, or `default` (follows `APP_DEFAULT_ENGINE`) |
+| `product_engines` | — | All | Map of exact normalized product URLs to engines. An entry selects a single engine and keeps the URL query string |
+| `channel3_realtime_fetch` | `false` | Channel3 | Allow Channel3 to fetch stale or uncatalogued URLs for this site |
+| `alternate_engines` | — | Search engines only | Other search engines used when the site engine is disabled and the URL has no explicit engine override |
 | `search` | see 3.5 | Search engines only | `region`, `queries`, `title_strip`, `ignore_params` |
 | `ai_fetch` | `http` | AI engines only | How the AI engine gets the page: `http`, `browser` or `web_search` (section 3.7) |
 | `user_agent` | `ProductExtractor/1.0` | `http`, `browser`, AI engines when they fetch | The User-Agent sent to the shop |
@@ -136,6 +144,19 @@ Each key applies to some engines only. A key that does not apply to the selected
 | `respect_robots_txt` | `true` | `http`, `browser`, AI engines when they fetch | Follow the site's `robots.txt`. Set `false` only with the site owner's permission. The default rule and learned configs always follow it |
 
 `engine: "default"` makes a site config follow `APP_DEFAULT_ENGINE`, the same AI engine the built-in rule uses for hosts without a config. The registry replaces it with the selected AI engine when it loads the site, so changing the instance's default engine changes every such site too. Only AI engines are allowed, so `ai_fetch` and `price_unit: auto` work as they do for the resolved engine. With `APP_DEFAULT_ENGINE=none` (or the AI crawler off) the site keeps `default`, and a request for it fails with `ENGINE_UNAVAILABLE`.
+
+Product overrides match an absolute URL after the same validation used for extraction requests. Scheme and host are lowercased, fragments are stripped, and the query string is preserved. The URL must belong to the configured site and match a product path.
+
+```json
+{
+  "fetch": {
+    "engine": "http",
+    "product_engines": {
+      "https://shop.example/product/example?variant=42": "channel3"
+    }
+  }
+}
+```
 
 Examples:
 
@@ -499,6 +520,20 @@ Each failure has `evidence.ai`: model, provider, provider request id, HTTP statu
 
 ---
 
+### 3.8 `channel3`
+
+Channel3 sends one `POST /v1/lookup` to `api.trychannel3.com` with the requested product URL. The extractor reads the JSON product object directly and returns optional fields without an LLM call. To select a single product, add its URL to `fetch.product_engines`; set `fetch.engine: "channel3"` to select it site-wide. Catalog-only lookup is the default.
+
+| Setting | Default | Behavior |
+|---|---|---|
+| `APP_CHANNEL3_ENABLED` | `false` | Enable the engine. A key is required at startup when enabled |
+| `APP_CHANNEL3_API_KEY` | — | Provider key. Takes precedence over the key file |
+| `APP_CHANNEL3_API_KEY_FILE` | — | Path to a file containing only the provider key |
+| `APP_CHANNEL3_TIMEOUT` | `20s` | Lookup timeout, bounded by the site timeout and the remaining request deadline |
+| `APP_CHANNEL3_MIN_INTERVAL_MS` | `250` | Minimum gap between lookup starts in one process (0–60000 ms) |
+
+A product object returns a success even when empty. The extractor uses `NOT_IN_CHANNEL3_RESPONSE` for missing tracked fields. On failure it returns `status: "failed"` with the Channel3 code and `evidence.channel3`. A disabled selection returns `ENGINE_UNAVAILABLE`. Prometheus reports lookup duration and count by upstream status and code. [Request, response and failure examples](CHANNEL3_ENGINE_PROPOSAL.md)
+
 ## 4. Engine per site (`configs/sites/`, 2026-11-22)
 
 | Site | `fetch.engine` | Details |
@@ -525,8 +560,9 @@ Each failure has `evidence.ai`: model, provider, provider request id, HTTP statu
 1. **Start with `http`.** If the page returns product HTML, write selectors and you're done.
 2. **The page needs JavaScript** (`JS_RENDERED_PAGE`, or no product markup in the HTML): use `browser`, and enable it on the instance.
 3. **No time for selectors, or the layout changes often:** use an AI engine (`ai-crawler-avalai`, `ai-crawler-cloudflare`, or `ai-crawler-gapgpt`), or leave the site without a config and let the default rule serve it. You get full data, checked against the page, at the cost of tokens, and the host learns its own selectors.
-4. **The site blocks every fetch** (403 or a challenge page, even in Chrome). Two options:
+4. **The site blocks every fetch** (403 or a challenge page, even in Chrome). Consider a provider that can return product data for the URL.
    - **Full data, unverified:** `ai-crawler-avalai` with `ai_fetch: "web_search"`. The provider's search model returns title, price, description and specs, but they are not checked against the page and may be out of date.
+   - **Structured URL lookup:** use `channel3` for configured product URLs and accept whichever product fields Channel3 returns.
    - **Partial data from a search index:** a search engine. Use `duckduckgo`, `mojeek`, `yahoo` or `yandex` for no key, or `brave` for a stable API with a key. Set another one as `alternate_engines`, and pick an engine and alternate with **different indexes**: DuckDuckGo and Yahoo both rely largely on Bing, while Mojeek, Brave and Yandex have their own.
 5. **None of these work:** the site isn't supported. The service doesn't solve CAPTCHAs or get past bot protection.
 
@@ -536,10 +572,11 @@ Every engine except `http` is off by default on an instance. To turn one on:
 |---|---|
 | `browser` | `sudo ./deploy.sh browser enable` |
 | A search engine | `sudo ./deploy.sh search enable <engine>` |
+| `channel3` | `sudo ./deploy.sh channel3 enable`, then `sudo ./deploy.sh restart` |
 | An AI engine | `sudo ./deploy.sh ai enable avalai\|cloudflare\|gapgpt` |
 | Default engine | `sudo ./deploy.sh default-engine` |
 
-Locally, `./menu.sh` items 7 and 9 do the same for the AI engines and the default engine.
+Locally, use `./menu.sh` items 7 and 9 for AI engines and item 10 for Channel3.
 
 ---
 
@@ -551,6 +588,7 @@ Locally, `./menu.sh` items 7 and 9 do the same for the AI engines and the defaul
 | Site config validation | [internal/siteconfig/loader_test.go](../internal/siteconfig/loader_test.go); `go run ./cmd/sitectl validate` for the real configs |
 | `http` and selectors per site | One e2e test per site in [test/e2e/](../test/e2e/), against saved pages in `testdata/sites/` |
 | `browser` | [test/e2e/browser_engine_test.go](../test/e2e/browser_engine_test.go) |
+| `channel3` | [Mock E2E](../test/e2e/channel3_mock_test.go) and [opt-in live E2E](../test/e2e/channel3_live_test.go) |
 | Search engines | [internal/fetch/search/](../internal/fetch/search/), [test/e2e/scraped_search_test.go](../test/e2e/scraped_search_test.go), [test/e2e/fergusonhome_search_test.go](../test/e2e/fergusonhome_search_test.go) (real answers replayed) |
 | `ai-crawler-avalai`, default rule, learning | [test/e2e/aicrawler_test.go](../test/e2e/aicrawler_test.go), against a fake OpenAI-compatible server |
 | `ai_fetch: "web_search"` | [test/e2e/aicrawler_websearch_test.go](../test/e2e/aicrawler_websearch_test.go): the shop is never contacted, sources must be on the site, no search model gives `ENGINE_UNAVAILABLE` |

@@ -4,6 +4,8 @@ This document explains how the project is built, how each part works, and what i
 
 The current extractor defaults to HTTP port 80. See the [current server setup](SERVER_SETUP.md) and the [Cloudflare HTTPS guide](CLOUDFLARE_HTTPS_SETUP.md) for deployment.
 
+For the current extraction pipeline and product-level engine selection, see [the engine reference](ENGINES.md). [Channel3 implementation and E2E tests](CHANNEL3_ENGINE_PROPOSAL.md#implementation-and-tests) describes the structured URL lookup path.
+
 ## Contents
 
 1. [What the project is](#1-what-the-project-is)

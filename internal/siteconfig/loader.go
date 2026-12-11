@@ -367,13 +367,19 @@ func Validate(s *Site) error {
 	switch s.Fetch.Engine {
 	case "":
 		s.Fetch.Engine = EngineHTTP
-	case EngineHTTP, EngineBrowser, EngineDefault:
+	case EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3:
 	default:
 		if !IsAIEngine(s.Fetch.Engine) && !IsSearchEngine(s.Fetch.Engine) {
-			add("fetch.engine %q must be %q, %q, %q, an AI engine (%s) or a search engine (%s)", s.Fetch.Engine, EngineHTTP, EngineBrowser, EngineDefault, strings.Join(AIEngines, ", "), SearchEngineList())
+			add("fetch.engine %q must be %q, %q, %q, %q, an AI engine (%s) or a search engine (%s)", s.Fetch.Engine, EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3, strings.Join(AIEngines, ", "), SearchEngineList())
 		}
 	}
 	ai := s.IsAI()
+	needsSelectors := !ai && s.Fetch.Engine != EngineChannel3
+	for _, engine := range s.Fetch.ProductEngines {
+		if engine == EngineHTTP || engine == EngineBrowser {
+			needsSelectors = true
+		}
+	}
 	switch s.Fetch.AIFetch {
 	case "", EngineHTTP, EngineBrowser, AIFetchWebSearch:
 		if s.Fetch.AIFetch != "" && !ai {
@@ -429,8 +435,8 @@ func Validate(s *Site) error {
 	switch s.Locale.PriceUnit {
 	case UnitToman, UnitRial, UnitUSD, UnitEUR:
 	case UnitAuto:
-		if !ai {
-			add("locale.price_unit %q requires %q or an AI engine (%s)", UnitAuto, EngineDefault, strings.Join(AIEngines, ", "))
+		if (!ai && s.Fetch.Engine != EngineChannel3) || needsSelectors {
+			add("locale.price_unit %q requires %q, %q or an AI engine (%s) without HTTP or browser overrides", UnitAuto, EngineDefault, EngineChannel3, strings.Join(AIEngines, ", "))
 		}
 	default:
 		add("locale.price_unit must be %q, %q, %q, or %q", UnitToman, UnitRial, UnitUSD, UnitEUR)
@@ -450,6 +456,7 @@ func Validate(s *Site) error {
 		}
 		s.compiledMatch = append(s.compiledMatch, re)
 	}
+	validateProductEngines(s, add)
 	checkSelector := func(name, sel string, required bool) {
 		if sel == "" {
 			if required {
@@ -462,7 +469,7 @@ func Validate(s *Site) error {
 		}
 	}
 	// The AI engine reads the page with an LLM, so it needs no selectors.
-	checkSelector("pages.product.root", p.Root, !ai)
+	checkSelector("pages.product.root", p.Root, needsSelectors)
 	checkSelector("pages.product.price_area", p.PriceArea, false)
 	checkSelector("pages.product.availability.out_of_stock", p.Availability.OutOfStock, false)
 	checkSelector("pages.product.availability.order_button", p.Availability.OrderButton, false)
@@ -490,7 +497,7 @@ func Validate(s *Site) error {
 	if p.Features != nil {
 		checkSelector("pages.product.features.selector", p.Features.Selector, true)
 	}
-	if len(p.Fields) == 0 && !ai {
+	if len(p.Fields) == 0 && needsSelectors {
 		add("pages.product.fields must define at least title")
 	}
 	for name, f := range p.Fields {
@@ -521,7 +528,7 @@ func Validate(s *Site) error {
 	for _, rf := range s.Validation.RequiredFields {
 		if !isKnownField(rf) {
 			add("validation.required_fields: unknown field %q", rf)
-		} else if _, ok := p.Fields[rf]; !ok && !ai {
+		} else if _, ok := p.Fields[rf]; !ok && needsSelectors {
 			add("validation.required_fields: %q has no selector in pages.product.fields", rf)
 		}
 	}
@@ -534,6 +541,41 @@ func Validate(s *Site) error {
 		return errors.New(strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+func validateProductEngines(s *Site, add func(string, ...any)) {
+	if len(s.Fetch.ProductEngines) == 0 {
+		return
+	}
+	normalized := make(map[string]string, len(s.Fetch.ProductEngines))
+	for raw, engine := range s.Fetch.ProductEngines {
+		target, err := NormalizeProductURL(raw)
+		if err != nil {
+			add("fetch.product_engines[%q]: %v", raw, err)
+			continue
+		}
+		if !s.HasDomain(target.Hostname()) || !s.MatchesProductPath(target.Path) {
+			add("fetch.product_engines[%q] must match this site's domains and product paths", raw)
+			continue
+		}
+		switch engine {
+		case EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3:
+		default:
+			if !IsAIEngine(engine) && !IsSearchEngine(engine) {
+				add("fetch.product_engines[%q]: unknown fetch engine %q", raw, engine)
+				continue
+			}
+		}
+		key := target.String()
+		if _, exists := normalized[key]; exists {
+			add("fetch.product_engines contains duplicate normalized URL %q", key)
+			continue
+		}
+		normalized[key] = engine
+	}
+	if len(normalized) == len(s.Fetch.ProductEngines) {
+		s.Fetch.ProductEngines = normalized
+	}
 }
 
 func isKnownField(name string) bool {

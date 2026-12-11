@@ -652,7 +652,58 @@ setup_search() {
   search_status
 }
 
-# ================================================================ 3c. AI crawler
+# ================================================================ 3d. Channel3
+CHANNEL3_KEY_FILE="$SECRETS_DIR/channel3_api_key"
+
+channel3_status() {
+  local state=off timeout interval
+  [ "$(env_get APP_CHANNEL3_ENABLED)" = true ] && state=enabled
+  timeout="$(env_get APP_CHANNEL3_TIMEOUT)"
+  interval="$(env_get APP_CHANNEL3_MIN_INTERVAL_MS)"
+  printf 'Channel3: %s (timeout %s, min interval %s ms)\n' "$state" "${timeout:-20s}" "${interval:-250}"
+  echo "  API key: $(cd "$APP_DIR" && secret_source APP_CHANNEL3_API_KEY APP_CHANNEL3_API_KEY_FILE)"
+}
+
+channel3_enable() {
+  need_root "channel3 enable"
+  local key="" key_file tmp has_key=false prompt="Channel3 API key (input hidden)"
+  key_file="$(env_get APP_CHANNEL3_API_KEY_FILE)"
+  if [[ -n "$key_file" && "$key_file" != /* ]]; then key_file="$APP_DIR/$key_file"; fi
+  if [ -n "$(env_get APP_CHANNEL3_API_KEY)" ] || [[ -f "$key_file" && -r "$key_file" && -s "$key_file" ]]; then
+    has_key=true
+    prompt+="; Enter keeps the configured key"
+  fi
+  printf '%s: ' "$prompt" >&2
+  read -r -s key || die "could not read a Channel3 API key"
+  printf '\n' >&2
+  if [[ -n "$key" ]]; then
+    [[ "$key" != *[[:space:][:cntrl:]]* ]] || die "the Channel3 API key must be free of whitespace and control characters"
+    mkdir -p "$SECRETS_DIR"
+    tmp="$(mktemp "$SECRETS_DIR/.channel3_api_key.XXXXXX")"
+    if ! printf '%s\n' "$key" >"$tmp" || ! mv -fT -- "$tmp" "$CHANNEL3_KEY_FILE"; then
+      rm -f -- "$tmp"
+      die "could not save the Channel3 API key"
+    fi
+    env_set APP_CHANNEL3_API_KEY_FILE "$CHANNEL3_KEY_FILE"
+    env_set APP_CHANNEL3_API_KEY ""
+  elif [[ "$has_key" == false ]]; then
+    die "enter a Channel3 API key or configure a readable key file"
+  fi
+  [ -n "$(env_get APP_CHANNEL3_TIMEOUT)" ] || env_set APP_CHANNEL3_TIMEOUT 20s
+  [ -n "$(env_get APP_CHANNEL3_MIN_INTERVAL_MS)" ] || env_set APP_CHANNEL3_MIN_INTERVAL_MS 250
+  env_set APP_CHANNEL3_ENABLED true
+  fix_perms
+  ok "Channel3 enabled. Select product URLs in configs/sites/ and restart the service: $0 restart"
+}
+
+channel3_disable() {
+  need_root "channel3 disable"
+  env_set APP_CHANNEL3_ENABLED false
+  fix_perms
+  ok "Channel3 disabled. Restart the service to apply: $0 restart"
+}
+
+# ================================================================ 3e. AI crawler
 # AI engines fetch the product page and extract it with an LLM:
 #   ai-crawler-avalai      AvalAI's OpenAI-compatible API
 #   ai-crawler-cloudflare  Cloudflare AI Gateway (default model DeepSeek V4.1
@@ -1168,6 +1219,13 @@ APP_YAHOO_ENABLED=false
 APP_YAHOO_MIN_INTERVAL_MS=3000
 APP_YANDEX_ENABLED=false
 APP_YANDEX_MIN_INTERVAL_MS=3000
+
+# Channel3 product URL lookup. Enable with: sudo ./deploy.sh channel3 enable
+APP_CHANNEL3_ENABLED=false
+APP_CHANNEL3_API_KEY=
+APP_CHANNEL3_API_KEY_FILE=
+APP_CHANNEL3_TIMEOUT=20s
+APP_CHANNEL3_MIN_INTERVAL_MS=250
 
 # Engine for hosts without a rule: ai-crawler-avalai, ai-crawler-cloudflare, ai-crawler-gapgpt
 # or none (SITE_NOT_CONFIGURED). Set with: sudo ./deploy.sh default-engine <engine>
@@ -1774,7 +1832,8 @@ install_all() {
   title "2/10 Build";         build
   title "3/10 Env file";      setup_env
   title "4/10 Browser";       setup_browser
-  title "5/10 Search";        setup_search
+  title "5/10 Product lookup"; setup_search
+  if confirm "Enable Channel3 product URL lookup?" n; then channel3_enable; fi
   title "6/10 AI crawler";    setup_ai
   title "7/10 Pepper";        setup_pepper
   title "8/10 API keys"
@@ -1799,6 +1858,7 @@ install_all() {
   swagger_status | sed 's/^/  /'
   browser_status | sed 's/^/  /'
   search_status | sed 's/^/  /'
+  channel3_status | sed 's/^/  /'
   ai_status | sed 's/^/  /'
 }
 
@@ -1807,7 +1867,7 @@ usage() {
 Usage: sudo $0 <command>
 
 Setup
-  install              Full setup: Go, build, env, browser, search, AI crawler, pepper, key, websites, Swagger, service
+  install              Full setup: Go, build, env, browser, search, Channel3, AI crawler, pepper, key, websites, Swagger, service
   go                   Install or update Go to the latest version (GO_VERSION=go1.x.y to pin)
   build                Build bin/server, bin/apikey, bin/sitectl
   env                  Create or edit $ENV_FILE
@@ -1835,6 +1895,11 @@ Search engines (off by default; for sites with fetch.engine "brave", "duckduckgo
                        Turn on that engine (no key; reads its results page); shows its terms first
   search disable <engine>
                        Turn off brave, duckduckgo, mojeek, yahoo or yandex
+
+Channel3 URL lookup (off by default)
+  channel3 [status]    Show the engine settings and key source
+  channel3 enable      Turn on Channel3 and enter or keep the provider key
+  channel3 disable     Turn off Channel3 and keep the provider key
 
 AI crawler (off by default)
   ai                   Show the engines, the default engine and learned configs
@@ -1908,6 +1973,13 @@ main() {
         enable|on)   shift; search_enable "${1:-}" ;;
         disable|off) shift; search_disable "${1:-}" ;;
         *)           search_status ;;
+      esac ;;
+    channel3)
+      case "${1:-status}" in
+        status)      channel3_status ;;
+        enable|on)   channel3_enable ;;
+        disable|off) channel3_disable ;;
+        *)           die "usage: $0 channel3 [status|enable|disable]" ;;
       esac ;;
     ai)
       case "${1:-status}" in

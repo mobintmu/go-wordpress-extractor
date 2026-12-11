@@ -27,11 +27,20 @@ type Evidence struct {
 	HTMLSample    *HTMLSample `json:"html_sample,omitempty"`
 	// Raw text found for each field.
 	FieldSamples map[string]string `json:"field_samples,omitempty"`
+	// Upstream request details for Channel3, separate from merchant page evidence.
+	Channel3 *Channel3Evidence `json:"channel3,omitempty"`
 	// What a search engine searched for. Set only for the search engines (duckduckgo, brave, mojeek, yahoo, yandex).
 	Search *SearchEvidence `json:"search,omitempty"`
 	// What the AI crawler sent to and got back from the LLM. Set only for the AI engines (AvalAI, Cloudflare or GapGPT). Never holds the API key, the token or the prompt.
 	AI *AIEvidence `json:"ai,omitempty"`
 } //@name Evidence
+
+// Channel3Evidence reports a lookup failure without including upstream content.
+type Channel3Evidence struct {
+	HTTPStatus int    `json:"http_status,omitempty" example:"429"`
+	Attempts   int    `json:"attempts" example:"1"`
+	RetryAfter string `json:"retry_after,omitempty" example:"5"`
+} //@name Channel3Evidence
 
 // AIEvidence describes one call to the LLM by an AI engine.
 type AIEvidence struct {

@@ -1,5 +1,7 @@
 # Proposal: Search fetch engines (DuckDuckGo and Brave) and per-site engine selection
 
+For current product URL overrides and the Channel3 engine, see the [engine reference](ENGINES.md#23-the-fetch-block) and [Channel3 setup](CHANNEL3_ENGINE_PROPOSAL.md).
+
 Status: implemented on 2026-11-13 (see "Implementation status" below) · all open questions decided (section 13)
 
 ## Implementation status

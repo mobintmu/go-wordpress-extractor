@@ -1,6 +1,8 @@
 # Outbound proxy and the SSRF guard
 
-When `APP_PROXY_HOST` and `APP_PROXY_PORT` are set, every fetch (HTTP engine, AI engines' page fetch, and the browser engine) goes through that proxy.
+When `APP_PROXY_HOST` and `APP_PROXY_PORT` are set, the extractor uses that proxy for HTTP and browser page fetches, AI page fetches, search providers, and Channel3 lookups.
+
+For `channel3`, the outbound request goes to `https://api.trychannel3.com/v1/lookup`. The merchant URL travels in the JSON request body. With real-time lookup enabled, Channel3 uses its own network to retrieve the merchant page. [Channel3 lookup modes](CHANNEL3_ENGINE_PROPOSAL.md#channel3-api-contract)
 
 ## The rule
 

@@ -74,6 +74,9 @@ type Config struct {
 	// queries from this instance.
 	DuckDuckGoMinIntervalMS int
 
+	Channel3           Channel3Settings
+	Channel3APIKeyFile string
+
 	// BraveEnabled turns on the "brave" engine. It needs an API key.
 	BraveEnabled bool
 	// BraveAPIKey is the Brave Search API key. Secret: never logged.
@@ -358,6 +361,9 @@ func buildConfig(v *viper.Viper) *Config {
 	v.SetDefault("SEARCH_NO_RESULT_CACHE_TTL", DefaultSearchNoResultTTL)
 	v.SetDefault("DUCKDUCKGO_ENABLED", false)
 	v.SetDefault("DUCKDUCKGO_MIN_INTERVAL_MS", DefaultDuckDuckGoIntervalMS)
+	v.SetDefault("CHANNEL3_ENABLED", false)
+	v.SetDefault("CHANNEL3_TIMEOUT", 20*time.Second)
+	v.SetDefault("CHANNEL3_MIN_INTERVAL_MS", 250)
 	v.SetDefault("BRAVE_ENABLED", false)
 	v.SetDefault("BRAVE_MIN_INTERVAL_MS", DefaultBraveIntervalMS)
 	v.SetDefault("MOJEEK_ENABLED", false)
@@ -421,16 +427,23 @@ func buildConfig(v *viper.Viper) *Config {
 		SearchNoResultCacheTTL:  v.GetDuration("SEARCH_NO_RESULT_CACHE_TTL"),
 		DuckDuckGoEnabled:       v.GetBool("DUCKDUCKGO_ENABLED"),
 		DuckDuckGoMinIntervalMS: v.GetInt("DUCKDUCKGO_MIN_INTERVAL_MS"),
-		BraveEnabled:            v.GetBool("BRAVE_ENABLED"),
-		BraveAPIKey:             v.GetString("BRAVE_API_KEY"),
-		BraveAPIKeyFile:         v.GetString("BRAVE_API_KEY_FILE"),
-		BraveMinIntervalMS:      v.GetInt("BRAVE_MIN_INTERVAL_MS"),
-		MojeekEnabled:           v.GetBool("MOJEEK_ENABLED"),
-		MojeekMinIntervalMS:     v.GetInt("MOJEEK_MIN_INTERVAL_MS"),
-		YahooEnabled:            v.GetBool("YAHOO_ENABLED"),
-		YahooMinIntervalMS:      v.GetInt("YAHOO_MIN_INTERVAL_MS"),
-		YandexEnabled:           v.GetBool("YANDEX_ENABLED"),
-		YandexMinIntervalMS:     v.GetInt("YANDEX_MIN_INTERVAL_MS"),
+		Channel3: Channel3Settings{
+			Enabled:     v.GetBool("CHANNEL3_ENABLED"),
+			APIKey:      v.GetString("CHANNEL3_API_KEY"),
+			Timeout:     v.GetDuration("CHANNEL3_TIMEOUT"),
+			MinInterval: time.Duration(v.GetInt("CHANNEL3_MIN_INTERVAL_MS")) * time.Millisecond,
+		},
+		Channel3APIKeyFile:  v.GetString("CHANNEL3_API_KEY_FILE"),
+		BraveEnabled:        v.GetBool("BRAVE_ENABLED"),
+		BraveAPIKey:         v.GetString("BRAVE_API_KEY"),
+		BraveAPIKeyFile:     v.GetString("BRAVE_API_KEY_FILE"),
+		BraveMinIntervalMS:  v.GetInt("BRAVE_MIN_INTERVAL_MS"),
+		MojeekEnabled:       v.GetBool("MOJEEK_ENABLED"),
+		MojeekMinIntervalMS: v.GetInt("MOJEEK_MIN_INTERVAL_MS"),
+		YahooEnabled:        v.GetBool("YAHOO_ENABLED"),
+		YahooMinIntervalMS:  v.GetInt("YAHOO_MIN_INTERVAL_MS"),
+		YandexEnabled:       v.GetBool("YANDEX_ENABLED"),
+		YandexMinIntervalMS: v.GetInt("YANDEX_MIN_INTERVAL_MS"),
 
 		DefaultEngine:     v.GetString("DEFAULT_ENGINE"),
 		legacyDefaultRule: v.GetString("AI_CRAWLER_DEFAULT_RULE"),

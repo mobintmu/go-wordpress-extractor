@@ -27,6 +27,27 @@ Check which sites and config versions the server has loaded:
 curl -sS "$API/api/v1/sites" -H "X-API-Key: $KEY" | jq .
 ```
 
+## Channel3 product override
+
+To route just this Ferguson Home variant through Channel3, add the following property to the existing `fetch` block in [the Ferguson Home site config](../configs/sites/fergusonhome.com.json). Enable Channel3 and configure its provider key on the server. The URL key includes the variant query string. [Channel3 setup](CHANNEL3_ENGINE_PROPOSAL.md#environment-variables)
+
+```json
+{
+  "product_engines": {
+    "https://www.fergusonhome.com/proflo-pf1812u/s1078963?uid=2591004": "channel3"
+  }
+}
+```
+
+```bash
+curl -sS --max-time 190 "$API/api/v1/extract" \
+  -H "X-API-Key: $KEY" -H 'Content-Type: application/json' \
+  --data-binary '{"url":"https://www.fergusonhome.com/proflo-pf1812u/s1078963?uid=2591004","request_id":"channel3-ferguson-proflo"}' \
+  | jq '{status, source, product, unavailable_fields, error, evidence}'
+```
+
+The client sends its extractor key. The server sends its Channel3 key upstream. Expect `source.engine: "channel3"` when the engine runs. Missing fields are optional, and a provider failure returns HTTP 200 with `status: "failed"` and the diagnostic code. This example uses the site's catalog-only setting by default. Set `fetch.channel3_realtime_fetch: true` to allow real-time lookup. [Response examples](CHANNEL3_ENGINE_PROPOSAL.md#request-and-response-examples)
+
 ## Sites using the `http` engine
 
 These fetch the product page directly. `source.site_contacted` is `true`.

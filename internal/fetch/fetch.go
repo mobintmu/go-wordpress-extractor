@@ -45,6 +45,8 @@ type Options struct {
 	// engine name ("duckduckgo", "mojeek", ...), so tests can point an
 	// engine at a fake provider. Production leaves it empty.
 	SearchEndpoints map[string]string
+	// Channel3Endpoint overrides the fixed lookup URL in tests.
+	Channel3Endpoint string
 }
 
 // DefaultOptions returns production settings.
@@ -77,6 +79,8 @@ type Page struct {
 	// AI is set by the AI engines (ai-crawler-avalai, ai-crawler-cloudflare). The page was fetched, so
 	// Body, Status and Headers are set too.
 	AI *AIPage
+	// Channel3 holds the structured result of a successful URL lookup.
+	Channel3 *Channel3Product
 }
 
 // ContentType returns the response Content-Type header.

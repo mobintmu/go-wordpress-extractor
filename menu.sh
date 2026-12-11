@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Menu for the API key pepper, operator login, client API keys, the AI
-# crawler (AvalAI, Cloudflare AI Gateway, GapGPT), and the server. Installs nothing; uses only bash and
-# `go run`.
+# Menu for API keys, the AI crawler, Channel3 and the server.
+# Uses bash and `go run`.
 #
 #   ./menu.sh                         # uses .env
 #   ./menu.sh .env.development        # or another env file
@@ -260,6 +259,71 @@ secret_source() {
   if [[ -n "$(get_var "$1")" ]]; then echo "set in $ENV_FILE (hidden)"
   elif [[ -s "$(get_var "$2")" ]]; then echo "from file $(get_var "$2")"
   else echo "not set"; fi
+}
+
+CHANNEL3_KEY_FILE="secrets/channel3_api_key"
+
+channel3_enable() {
+  local key="" key_file tmp has_key=false prompt="Channel3 API key (input hidden)"
+  key_file="$(get_var APP_CHANNEL3_API_KEY_FILE)"
+  if [[ -n "$(get_var APP_CHANNEL3_API_KEY)" || ( -f "$key_file" && -r "$key_file" && -s "$key_file" ) ]]; then
+    has_key=true
+    prompt+="; Enter keeps the configured key"
+  fi
+  printf '%s: ' "$prompt" >&2
+  read -r -s key || return 1
+  printf '\n' >&2
+  if [[ -n "$key" ]]; then
+    if [[ "$key" == *[[:space:][:cntrl:]]* ]]; then
+      echo "The Channel3 API key must be free of whitespace and control characters." >&2
+      return 1
+    fi
+    (umask 077; mkdir -p secrets) || return 1
+    tmp="$(mktemp "secrets/.channel3_api_key.XXXXXX")" || return 1
+    if [[ -d "$CHANNEL3_KEY_FILE" ]] || ! printf '%s\n' "$key" >"$tmp" || ! mv -f -- "$tmp" "$CHANNEL3_KEY_FILE"; then
+      rm -f -- "$tmp"
+      echo "Could not save the Channel3 API key." >&2
+      return 1
+    fi
+    set_var APP_CHANNEL3_API_KEY_FILE "$CHANNEL3_KEY_FILE" || return 1
+    set_var APP_CHANNEL3_API_KEY "" || return 1
+  elif [[ "$has_key" == false ]]; then
+    echo "Enter a Channel3 API key or configure a readable key file." >&2
+    return 1
+  fi
+  if [[ -z "$(get_var APP_CHANNEL3_TIMEOUT)" ]]; then
+    set_var APP_CHANNEL3_TIMEOUT 20s || return 1
+  fi
+  if [[ -z "$(get_var APP_CHANNEL3_MIN_INTERVAL_MS)" ]]; then
+    set_var APP_CHANNEL3_MIN_INTERVAL_MS 250 || return 1
+  fi
+  set_var APP_CHANNEL3_ENABLED true || return 1
+  echo "Channel3 enabled. Select product URLs in configs/sites/ and restart a running server to apply."
+}
+
+setup_channel3() {
+  local choice state timeout interval
+  while true; do
+    state=off
+    [[ "$(get_var APP_CHANNEL3_ENABLED)" == true ]] && state=enabled
+    timeout="$(get_var APP_CHANNEL3_TIMEOUT)"
+    interval="$(get_var APP_CHANNEL3_MIN_INTERVAL_MS)"
+    printf '\nChannel3: %s (timeout %s, min interval %s ms)\n' "$state" "${timeout:-20s}" "${interval:-250}"
+    echo "  API key: $(secret_source APP_CHANNEL3_API_KEY APP_CHANNEL3_API_KEY_FILE)"
+    echo "  1) Enable or update the key"
+    echo "  2) Disable"
+    echo "  Enter) Back"
+    read -r -p "Choose: " choice || return 0
+    case "$choice" in
+      1) channel3_enable ;;
+      2)
+        if set_var APP_CHANNEL3_ENABLED false; then
+          echo "Channel3 disabled. Restart a running server to apply."
+        fi ;;
+      "") return 0 ;;
+      *) echo "Unknown choice: $choice" ;;
+    esac
+  done
 }
 
 # default_engine -> APP_DEFAULT_ENGINE as the server resolves it.
@@ -701,7 +765,7 @@ PEPPER_CHANGED=0
 while true; do
   cat <<EOF
 
-=== API keys and AI crawler ($ENV_FILE) ===
+=== API keys and fetch engines ($ENV_FILE) ===
   1) Run server
   2) Delete all keys
   3) Show keys
@@ -711,6 +775,7 @@ while true; do
   7) AI crawler: AvalAI, Cloudflare, GapGPT, default engine
   8) Learned configs (list, show, activate, reject, adopt)
   9) Default engine for websites without a rule (recommended list)
+ 10) Channel3 URL lookup (status, enable, disable)
   0) Exit
 EOF
   read -r -p "Choose: " choice || exit 0
@@ -725,6 +790,7 @@ EOF
     7) setup_ai ;;
     8) learned_menu ;;
     9) setup_default_engine ;;
+   10) setup_channel3 ;;
     0|q|Q) exit 0 ;;
     *) echo "Unknown choice: $choice" ;;
   esac

@@ -32,6 +32,7 @@ func ValidateConfig(cfg *Config) error {
 		validateProxy,
 		validateBrowser,
 		ValidateSearch,
+		validateChannel3,
 		ValidateAICrawler,
 	}
 	for _, check := range checks {

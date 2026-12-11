@@ -4,6 +4,8 @@
 
 Each site has a config in [`configs/sites/`](../configs/sites/). All are enabled. The engine column is the site's `fetch.engine`; `default` means the config follows `APP_DEFAULT_ENGINE` (resolved to `ai-crawler-avalai` on this instance). See README "Fetch engines", [ENGINES.md](ENGINES.md) (every engine, including `mojeek`, `yahoo` and `yandex`) and [SEARCH_ENGINE_PROPOSAL.md](SEARCH_ENGINE_PROPOSAL.md).
 
+The table lists site-level engines. To assign `channel3` or another engine to an individual product, add its exact URL to `fetch.product_engines` in the corresponding site file. Check `source.engine` on the extraction response to see which engine ran. [Product overrides](ENGINES.md#23-the-fetch-block) · [Channel3 example](CHANNEL3_ENGINE_PROPOSAL.md#extractor-request)
+
 | # | Website | Platform / theme | Price unit | Engine |
 |---|---------|------------------|------------|--------|
 | 1 | 1000bulbs.com | Own platform (Foundation CSS) | USD (per unit) | `http` |

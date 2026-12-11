@@ -63,7 +63,8 @@ const (
 	// The page was fetched, but the field was not on it (http, browser).
 	ReasonNotOnPage = "NOT_ON_PAGE"
 	// The search engine cannot provide the field (duckduckgo, brave, mojeek, yahoo, yandex), or the AI provider's web search did not return it (ai_fetch web_search).
-	ReasonNotInSearchResults = "NOT_IN_SEARCH_RESULTS"
+	ReasonNotInSearchResults    = "NOT_IN_SEARCH_RESULTS"
+	ReasonNotInChannel3Response = "NOT_IN_CHANNEL3_RESPONSE"
 	// The site config does not extract the field for this site.
 	ReasonNotConfigured = "NOT_CONFIGURED"
 	// The AI crawler returned a value that is not on the page, so it was dropped.
@@ -150,8 +151,8 @@ func (r Response) MarshalJSON() ([]byte, error) {
 
 // Source says which fetch engine produced the data.
 type Source struct {
-	Engine string `json:"engine" binding:"required" enums:"http,browser,duckduckgo,brave,mojeek,yahoo,yandex,ai-crawler-avalai,ai-crawler-cloudflare,ai-crawler-gapgpt" example:"duckduckgo"`
-	// False for the search engines, which never contact the product's site.
+	Engine string `json:"engine" binding:"required" enums:"http,browser,duckduckgo,brave,mojeek,yahoo,yandex,ai-crawler-avalai,ai-crawler-cloudflare,ai-crawler-gapgpt,channel3" example:"duckduckgo"`
+	// False when the extractor does not contact the product's site directly, including Channel3 and search engines.
 	SiteContacted bool `json:"site_contacted" binding:"required" example:"false"`
 	// The search query whose results held the product. Search engines only.
 	Query string `json:"query,omitempty" example:"site:fergusonhome.com duravit 030549 0hole"`
@@ -180,7 +181,7 @@ type Tokens struct {
 // UnavailableField is one product field that is not in the response.
 type UnavailableField struct {
 	Field   string `json:"field" binding:"required" enums:"title,image_url,description,price,availability,specs" example:"price"`
-	Reason  string `json:"reason" binding:"required" enums:"NOT_ON_PAGE,NOT_IN_SEARCH_RESULTS,NOT_CONFIGURED,AI_NOT_GROUNDED" example:"NOT_IN_SEARCH_RESULTS"`
+	Reason  string `json:"reason" binding:"required" enums:"NOT_ON_PAGE,NOT_IN_SEARCH_RESULTS,NOT_CONFIGURED,AI_NOT_GROUNDED,NOT_IN_CHANNEL3_RESPONSE" example:"NOT_IN_SEARCH_RESULTS"`
 	Message string `json:"message" binding:"required" example:"Search results do not include prices."`
 } //@name UnavailableField
 
@@ -215,7 +216,7 @@ type Price struct {
 	// Regular price before any sale, in the same unit as current. The lowest value when the page shows a range.
 	Regular *int64 `json:"regular" extensions:"x-nullable" example:"500000"`
 	// IRT means the amounts are toman; USD and EUR mean the amounts are cents.
-	Currency string `json:"currency" enums:"IRT,USD,EUR" example:"IRT"`
+	Currency string `json:"currency,omitempty" enums:"IRT,USD,EUR" example:"IRT"`
 	// Text as it appeared on the page.
 	Raw string `json:"raw" example:"500,000 تومان 400,000 تومان"`
 	// out_of_stock means the product cannot be ordered.

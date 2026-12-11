@@ -13,8 +13,8 @@
 
   <rect x="0" y="0" width="960" height="800" fill="#ffffff"/>
 
-  <text x="24" y="36" font-size="18" font-weight="600" fill="#0f172a">Fetch engines: Strategy pattern, chosen per site by &quot;fetch.engine&quot;</text>
-  <text x="24" y="58" font-size="12.5" fill="#64748b">The service sees one Fetcher; the Router picks a strategy from the site config; Colly stays the default.</text>
+  <text x="24" y="36" font-size="18" font-weight="600" fill="#0f172a">Fetch engine selection</text>
+  <text x="24" y="58" font-size="12.5" fill="#64748b">The router checks the product URL override first, then the site engine.</text>
 
   <!-- Client -->
   <g>
@@ -33,10 +33,10 @@
     <text x="480" y="210" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Context</text>
     <text x="480" y="230" text-anchor="middle" font-weight="600" font-size="15" fill="#0f172a">fetch.Router</text>
     <line x1="266" y1="240" x2="694" y2="240" stroke="#bfdbfe"/>
-    <text x="268" y="260" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">engines  map[string]Engine   // &quot;http&quot;, &quot;browser&quot;</text>
-    <text x="268" y="278" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">fallback string             // &quot;http&quot;</text>
+    <text x="268" y="260" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">engines  map[string]Engine</text>
+    <text x="268" y="278" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">fallback string             // http when no engine is set</text>
     <line x1="266" y1="288" x2="694" y2="288" stroke="#bfdbfe"/>
-    <text x="268" y="306" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">Fetch(): engines[site.Fetch.Engine].Fetch(...)</text>
+    <text x="268" y="306" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">Fetch(): select one engine, then return its result</text>
   </g>
 
   <!-- Config -->
@@ -44,13 +44,13 @@
     <rect x="740" y="196" width="200" height="112" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.25" stroke-dasharray="5 4"/>
     <text x="840" y="216" text-anchor="middle" font-size="11.5" fill="#b45309">Site config</text>
     <text x="756" y="238" font-size="11.5" fill="#0f172a">configs/sites/&lt;domain&gt;.json</text>
-    <text x="756" y="262" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#0f172a">&quot;fetch&quot;: {</text>
-    <text x="756" y="278" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#0f172a">  &quot;engine&quot;: &quot;browser&quot;</text>
-    <text x="756" y="294" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#0f172a">}</text>
+    <text x="756" y="262" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#0f172a">fetch.product_engines</text>
+    <text x="756" y="278" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#0f172a">fetch.engine</text>
+    <text x="756" y="294" font-family="Menlo, Consolas, monospace" font-size="11.5" fill="#0f172a">fetch.alternate_engines</text>
   </g>
   <path d="M740 252H712" fill="none" stroke="#d97706" stroke-width="1.25" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
   <text x="726" y="340" text-anchor="middle" font-size="11.5" fill="#b45309">selects the strategy</text>
-  <text x="726" y="355" text-anchor="middle" font-size="11.5" fill="#b45309">(missing → &quot;http&quot;)</text>
+  <text x="726" y="355" text-anchor="middle" font-size="11.5" fill="#b45309">(one engine per product override)</text>
 
   <!-- Router holds Engine -->
   <path d="M480 314V384" fill="none" stroke="#475569" stroke-width="1.25" marker-start="url(#holds)" marker-end="url(#arrow)"/>
@@ -66,42 +66,45 @@
     <text x="288" y="474" font-family="Menlo, Consolas, monospace" font-size="12" fill="#0f172a">Fetch(ctx, site, url) (*Page, *Failure)</text>
   </g>
 
-  <!-- implements arrows -->
-  <path d="M230 560V524H420V488" fill="none" stroke="#475569" stroke-width="1.25" stroke-dasharray="6 4" marker-end="url(#implements)"/>
-  <path d="M730 560V524H540V488" fill="none" stroke="#475569" stroke-width="1.25" stroke-dasharray="6 4" marker-end="url(#implements)"/>
-  <text x="480" y="540" text-anchor="middle" font-size="11.5" fill="#64748b">implements</text>
+  <!-- Example engine implementations -->
+  <path d="M170 560V524H360V488" fill="none" stroke="#475569" stroke-width="1.25" stroke-dasharray="6 4" marker-end="url(#implements)"/>
+  <path d="M480 560V488" fill="none" stroke="#475569" stroke-width="1.25" stroke-dasharray="6 4" marker-end="url(#implements)"/>
+  <path d="M790 560V524H600V488" fill="none" stroke="#475569" stroke-width="1.25" stroke-dasharray="6 4" marker-end="url(#implements)"/>
 
-  <!-- Concrete strategy: HTTP -->
   <g>
-    <rect x="40" y="562" width="380" height="120" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
-    <text x="230" y="582" text-anchor="middle" font-size="11.5" fill="#15803d">Concrete strategy · engine &quot;http&quot; (default)</text>
-    <text x="230" y="604" text-anchor="middle" font-weight="600" font-size="15" fill="#0f172a">fetch.Fetcher  (Colly)</text>
-    <text x="56" y="628" font-size="12" fill="#0f172a">• existing code, kept as is (+ Name() = &quot;http&quot;)</text>
-    <text x="56" y="646" font-size="12" fill="#0f172a">• Go net/http, SafeDialer, cookie jar per site</text>
-    <text x="56" y="664" font-size="12" fill="#0f172a">• retries, Retry-After, proxy, body limit</text>
+    <rect x="35" y="562" width="270" height="120" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+    <text x="170" y="582" text-anchor="middle" font-size="11.5" fill="#15803d">Engine http (default)</text>
+    <text x="170" y="604" text-anchor="middle" font-weight="600" font-size="15" fill="#0f172a">fetch.Fetcher</text>
+    <text x="51" y="628" font-size="12" fill="#0f172a">Colly over the Go HTTP client</text>
+    <text x="51" y="646" font-size="12" fill="#0f172a">HTML parsed with site selectors</text>
   </g>
 
-  <!-- Concrete strategy: Browser -->
   <g>
-    <rect x="540" y="562" width="380" height="120" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5"/>
-    <text x="730" y="582" text-anchor="middle" font-size="11.5" fill="#7e22ce">Concrete strategy · engine &quot;browser&quot;</text>
-    <text x="730" y="604" text-anchor="middle" font-weight="600" font-size="15" fill="#0f172a">fetch.BrowserFetcher</text>
-    <text x="556" y="628" font-size="12" fill="#0f172a">• Playwright → real Chrome</text>
-    <text x="556" y="646" font-size="12" fill="#0f172a">• one browser per instance, fresh context per request</text>
-    <text x="556" y="664" font-size="12" fill="#0f172a">• route handler enforces the SSRF checks</text>
+    <rect x="345" y="562" width="270" height="120" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.5"/>
+    <text x="480" y="582" text-anchor="middle" font-size="11.5" fill="#7e22ce">Engine browser</text>
+    <text x="480" y="604" text-anchor="middle" font-weight="600" font-size="15" fill="#0f172a">fetch.BrowserFetcher</text>
+    <text x="361" y="628" font-size="12" fill="#0f172a">Playwright drives Chrome</text>
+    <text x="361" y="646" font-size="12" fill="#0f172a">Rendered HTML parsed with selectors</text>
   </g>
 
-  <!-- Outbound -->
-  <path d="M230 682V716" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#arrow)"/>
-  <path d="M730 682V716" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#arrow)"/>
   <g>
-    <rect x="80" y="718" width="300" height="44" rx="8" fill="none" stroke="#94a3b8" stroke-width="1"/>
-    <text x="230" y="745" text-anchor="middle" font-size="12" fill="#475569">Shop server: plain HTTP request</text>
-  </g>
-  <g>
-    <rect x="580" y="718" width="300" height="44" rx="8" fill="none" stroke="#94a3b8" stroke-width="1"/>
-    <text x="730" y="745" text-anchor="middle" font-size="12" fill="#475569">Shop server: page rendered in Chrome</text>
+    <rect x="655" y="562" width="270" height="120" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="790" y="582" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Engine channel3</text>
+    <text x="790" y="604" text-anchor="middle" font-weight="600" font-size="15" fill="#0f172a">fetch.Channel3Fetcher</text>
+    <text x="671" y="628" font-size="12" fill="#0f172a">One structured lookup per request</text>
+    <text x="671" y="646" font-size="12" fill="#0f172a">Optional product fields</text>
   </g>
 
-  <text x="480" y="788" text-anchor="middle" font-size="11.5" fill="#64748b">Adding an engine = one new type that implements fetch.Engine + one line registering it in the Router.</text>
+  <path d="M170 682V716" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M480 682V716" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <path d="M790 682V716" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#arrow)"/>
+  <g>
+    <rect x="50" y="718" width="240" height="44" rx="8" fill="none" stroke="#94a3b8" stroke-width="1"/>
+    <text x="170" y="745" text-anchor="middle" font-size="12" fill="#475569">Merchant product URL</text>
+    <rect x="360" y="718" width="240" height="44" rx="8" fill="none" stroke="#94a3b8" stroke-width="1"/>
+    <text x="480" y="745" text-anchor="middle" font-size="12" fill="#475569">Merchant product URL</text>
+    <rect x="670" y="718" width="240" height="44" rx="8" fill="none" stroke="#94a3b8" stroke-width="1"/>
+    <text x="790" y="745" text-anchor="middle" font-size="12" fill="#475569">Channel3 POST /v1/lookup</text>
+  </g>
+  <text x="480" y="788" text-anchor="middle" font-size="11.5" fill="#64748b">Search and AI engines also implement fetch.Engine.</text>
 </svg>

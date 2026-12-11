@@ -329,6 +329,23 @@ const docTemplate = `{
                 }
             }
         },
+        "Channel3Evidence": {
+            "type": "object",
+            "properties": {
+                "attempts": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "http_status": {
+                    "type": "integer",
+                    "example": 429
+                },
+                "retry_after": {
+                    "type": "string",
+                    "example": "5"
+                }
+            }
+        },
         "Evidence": {
             "type": "object",
             "properties": {
@@ -351,6 +368,14 @@ const docTemplate = `{
                 "body_sha256": {
                     "type": "string",
                     "example": "9f2c0d7ab1"
+                },
+                "channel3": {
+                    "description": "Upstream request details for Channel3, separate from merchant page evidence.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Channel3Evidence"
+                        }
+                    ]
                 },
                 "content_type": {
                     "type": "string",
@@ -427,7 +452,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "code": {
-                    "description": "Failure code. New codes can be added over time, so treat unknown codes like INTERNAL_ERROR.\nKnown codes: SITE_NOT_CONFIGURED, SITE_DISABLED, CONFIG_INVALID, NOT_PRODUCT_URL, URL_NOT_ALLOWED,\nDNS_FAILED, CONNECTION_FAILED, TLS_FAILED, FETCH_TIMEOUT, HTTP_NOT_FOUND, ACCESS_DENIED, RATE_LIMITED,\nSOURCE_SERVER_ERROR, HTTP_ERROR, ROBOTS_DISALLOWED, REDIRECT_NOT_ALLOWED, TOO_MANY_REDIRECTS,\nUNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,\nREQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,\nSEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,\nAI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.",
+                    "description": "Failure code. New codes can be added over time, so treat unknown codes like INTERNAL_ERROR.\nKnown codes: SITE_NOT_CONFIGURED, SITE_DISABLED, CONFIG_INVALID, NOT_PRODUCT_URL, URL_NOT_ALLOWED,\nDNS_FAILED, CONNECTION_FAILED, TLS_FAILED, FETCH_TIMEOUT, HTTP_NOT_FOUND, ACCESS_DENIED, RATE_LIMITED,\nSOURCE_SERVER_ERROR, HTTP_ERROR, ROBOTS_DISALLOWED, REDIRECT_NOT_ALLOWED, TOO_MANY_REDIRECTS,\nUNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,\nREQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,\nCHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,\nSEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,\nAI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.",
                     "type": "string",
                     "example": "SELECTOR_NOT_FOUND"
                 },
@@ -1282,7 +1307,8 @@ const docTemplate = `{
                         "yandex",
                         "ai-crawler-avalai",
                         "ai-crawler-cloudflare",
-                        "ai-crawler-gapgpt"
+                        "ai-crawler-gapgpt",
+                        "channel3"
                     ],
                     "example": "duckduckgo"
                 },
@@ -1317,7 +1343,7 @@ const docTemplate = `{
                     "example": 1
                 },
                 "site_contacted": {
-                    "description": "False for the search engines, which never contact the product's site.",
+                    "description": "False when the extractor does not contact the product's site directly, including Channel3 and search engines.",
                     "type": "boolean",
                     "example": false
                 },
@@ -1410,7 +1436,8 @@ const docTemplate = `{
                         "NOT_ON_PAGE",
                         "NOT_IN_SEARCH_RESULTS",
                         "NOT_CONFIGURED",
-                        "AI_NOT_GROUNDED"
+                        "AI_NOT_GROUNDED",
+                        "NOT_IN_CHANNEL3_RESPONSE"
                     ],
                     "example": "NOT_IN_SEARCH_RESULTS"
                 }

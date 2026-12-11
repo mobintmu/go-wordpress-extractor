@@ -1,5 +1,7 @@
 # Proposal: `mojeek`, `yahoo` and `yandex` fetch engines built on `github.com/jcalvert/metawebsearch`
 
+For current product URL overrides and the Channel3 engine, see the [engine reference](ENGINES.md#23-the-fetch-block) and [Channel3 setup](CHANNEL3_ENGINE_PROPOSAL.md).
+
 Status: implemented on 2026-11-14 (see "Implementation status" below) · questions 1, 2, 3 and 5 decided; question 4 open (section 9)
 
 ## Implementation status

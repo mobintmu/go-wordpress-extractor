@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "channel3-api": {
+      "commit": "f48d81ffcb5f2bc3758d3e64608d4c2a60d36c8d",
+      "computedHash": "ba713eb27991db80b868e65a7fd11ccbce06fe4c7d8f190af3ab9a9f868ac03f",
+      "skillPath": "skills/channel3-api/SKILL.md",
+      "source": "channel3-ai/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

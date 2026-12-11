@@ -10,10 +10,7 @@ import (
 	"go-wordpress/internal/siteconfig"
 )
 
-// Router is the Strategy context: it holds the registered engines and
-// delegates each fetch to the one the site config names in fetch.engine.
-// It has no per-engine branches, so adding an engine is one new type that
-// implements Engine plus registering it here.
+// Router delegates each fetch to an engine selected by the site config.
 type Router struct {
 	engines  map[string]Engine
 	fallback string
@@ -49,13 +46,15 @@ func (r *Router) Engines() []string {
 	return out
 }
 
-// Fetch selects the site's engine and delegates to it. When fetch.engine is
-// not enabled on this instance, the first enabled engine from
-// fetch.alternate_engines is used instead. The choice is made once: the
-// chosen engine's failure is returned as it is, never retried on another
-// engine.
+// Fetch uses the product's explicit engine when configured. Otherwise the
+// site's engine selection can use its existing list of enabled alternates.
+// The selected engine's result is returned directly.
 func (r *Router) Fetch(ctx context.Context, site *siteconfig.Site, target *url.URL) (*Page, *diagnose.Failure) {
 	names := site.Engines()
+	if name, ok := site.Fetch.ProductEngines[target.String()]; ok {
+		names = []string{name}
+		site = site.WithEngine(name)
+	}
 	if names[0] == "" {
 		names[0] = r.fallback
 	}

@@ -63,6 +63,14 @@ const (
 	InternalError        = "INTERNAL_ERROR"
 	EngineUnavailable    = "ENGINE_UNAVAILABLE"
 
+	// Channel3 URL lookup.
+	Channel3AuthFailed    = "CHANNEL3_AUTH_FAILED"
+	Channel3QuotaExceeded = "CHANNEL3_QUOTA_EXCEEDED"
+	Channel3NoResult      = "CHANNEL3_NO_RESULT"
+	Channel3URLRejected   = "CHANNEL3_URL_REJECTED"
+	Channel3RateLimited   = "CHANNEL3_RATE_LIMITED"
+	Channel3ProviderError = "CHANNEL3_PROVIDER_ERROR"
+
 	// Search engines (duckduckgo, brave, mojeek, yahoo, yandex).
 	SearchNoResult           = "SEARCH_NO_RESULT"
 	SearchProviderBlocked    = "SEARCH_PROVIDER_BLOCKED"
@@ -118,6 +126,12 @@ var codes = map[string]codeInfo{
 	RequiredFieldMissing:     {StageValidate, OwnerSiteConfig, false, "A required field was not found.", "Update the field's selector in the site config."},
 	PriceParseFailed:         {StageNormalize, OwnerSiteConfig, false, "Price text was found but could not be parsed.", "Update the price selectors or locale words in the site config."},
 	EngineUnavailable:        {StageFetch, OwnerService, true, "The fetch engine the site config selects is not available on this instance.", "Enable the engine on this instance (APP_BROWSER_ENABLED=true for \"browser\", APP_DUCKDUCKGO_ENABLED=true for \"duckduckgo\", APP_BRAVE_ENABLED=true with APP_BRAVE_API_KEY for \"brave\", APP_MOJEEK_ENABLED, APP_YAHOO_ENABLED or APP_YANDEX_ENABLED=true for \"mojeek\", \"yahoo\" or \"yandex\"), or retry on an instance that has it."},
+	Channel3AuthFailed:       {StageFetch, OwnerService, false, "Channel3 refused the API key.", "Check APP_CHANNEL3_API_KEY or APP_CHANNEL3_API_KEY_FILE."},
+	Channel3QuotaExceeded:    {StageFetch, OwnerService, false, "Channel3 has no quota or credit available.", "Check the Channel3 account."},
+	Channel3NoResult:         {StageFetch, OwnerSourceSite, false, "Channel3 did not find the requested product.", "Check that the product URL is correct and available to Channel3."},
+	Channel3URLRejected:      {StageFetch, OwnerClient, false, "Channel3 rejected the product URL.", "Check that the URL is a supported product listing."},
+	Channel3RateLimited:      {StageFetch, OwnerService, true, "Channel3 rate-limited the lookup.", "Retry after the delay in the response evidence when present."},
+	Channel3ProviderError:    {StageFetch, OwnerService, true, "The Channel3 lookup failed.", "Retry later or check Channel3 service status."},
 	SearchNoResult:           {StageFetch, OwnerSourceSite, false, "The search engine has no result for this product URL.", "Retry in a few days, when the page may be indexed."},
 	SearchProviderBlocked:    {StageFetch, OwnerService, true, "The search provider answered with a rate-limit or challenge page.", "Retry later. Raise the engine's minimum interval (APP_DUCKDUCKGO_MIN_INTERVAL_MS, APP_MOJEEK_MIN_INTERVAL_MS, APP_YAHOO_MIN_INTERVAL_MS or APP_YANDEX_MIN_INTERVAL_MS) if this happens often."},
 	SearchQuotaExceeded:      {StageFetch, OwnerService, true, "The search provider's rate limit or quota is used up.", "Retry later, raise APP_BRAVE_MIN_INTERVAL_MS, or move to a larger Brave plan."},
@@ -142,6 +156,7 @@ type Failure struct {
 	// SOURCE_SERVER_ERROR, HTTP_ERROR, ROBOTS_DISALLOWED, REDIRECT_NOT_ALLOWED, TOO_MANY_REDIRECTS,
 	// UNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,
 	// REQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,
+	// CHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,
 	// SEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,
 	// AI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.
 	Code            string `json:"code" binding:"required" example:"SELECTOR_NOT_FOUND"`

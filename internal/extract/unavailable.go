@@ -78,6 +78,8 @@ func unavailableMessage(field, reason string) string {
 		return fmt.Sprintf("The AI crawler returned a %s that is not on the page, so it was left out.", name)
 	case ReasonNotConfigured:
 		return fmt.Sprintf("The site config does not extract the %s for this site.", name)
+	case ReasonNotInChannel3Response:
+		return fmt.Sprintf("Channel3 did not return %s for this product.", name)
 	case ReasonNotInSearchResults:
 		return fmt.Sprintf("The search result does not include the %s.", name)
 	default:

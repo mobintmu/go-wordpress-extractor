@@ -23,7 +23,7 @@ The fetch layer uses the Strategy pattern. `fetch.Engine` is the interface, and 
 - `fetch.Fetcher` (`"http"`, the default): Colly over Go's HTTP client.
 - `fetch.BrowserFetcher` (`"browser"`): Playwright driving Chrome.
 
-`fetch.Router` reads the site config's `fetch.engine` on every request and hands the fetch to that engine. Extraction, normalization and error reporting work the same for both.
+For each URL, `fetch.Router` uses its `fetch.product_engines` override when configured and otherwise uses the site's `fetch.engine`. Both page-fetch engines pass HTML to the same extraction pipeline. [Product overrides](ENGINES.md#23-the-fetch-block)
 
 ![Fetch engine Strategy pattern](fetch-engine-strategy.svg)
 

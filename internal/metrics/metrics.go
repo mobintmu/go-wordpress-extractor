@@ -22,6 +22,7 @@ type Metrics struct {
 	active    func() int
 	started   time.Time
 	ai        aiState
+	channel3  map[channel3Outcome]*histogram
 }
 
 type histogram struct {
@@ -38,6 +39,7 @@ func New() *Metrics {
 		durations: map[string]*histogram{},
 		started:   time.Now().UTC(),
 		ai:        newAIState(),
+		channel3:  map[channel3Outcome]*histogram{},
 	}
 }
 
@@ -124,6 +126,7 @@ func (m *Metrics) Write(w io.Writer) {
 	fmt.Fprintf(w, "extract_active_requests %d\n", active)
 
 	m.writeAI(w)
+	m.writeChannel3(w)
 }
 
 func esc(s string) string { return strings.ReplaceAll(s, "\n", " ") }

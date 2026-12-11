@@ -100,12 +100,10 @@ func browserFetcher(cfg *config.Config, opts fetch.Options, lim *limiter.Limiter
 }
 
 // newFetchRouter registers the fetch engines (strategies). The router picks
-// one per request from the site config's fetch.engine (or the first enabled
-// fetch.alternate_engines entry). The search engines ("duckduckgo",
-// "brave", "mojeek", "yahoo", "yandex") are registered only when their
-// APP_<ENGINE>_ENABLED switch is on.
-func newFetchRouter(cfg *config.Config, opts fetch.Options, httpEngine *fetch.Fetcher, browser *fetch.BrowserFetcher, ai aiEngines, log *zap.Logger) extract.Fetcher {
-	engines := []fetch.Engine{httpEngine, browser}
+// one per request from the product override or the site's engine settings.
+// Search engines and Channel3 are registered only when enabled.
+func newFetchRouter(cfg *config.Config, opts fetch.Options, httpEngine *fetch.Fetcher, browser *fetch.BrowserFetcher, ai aiEngines, m *metrics.Metrics, log *zap.Logger) extract.Fetcher {
+	engines := []fetch.Engine{httpEngine, browser, fetch.NewChannel3Fetcher(opts, cfg.Channel3, m.ObserveChannel3)}
 	for _, e := range ai {
 		engines = append(engines, e)
 	}

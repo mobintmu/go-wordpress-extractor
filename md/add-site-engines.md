@@ -2,6 +2,8 @@
 
 Generated from `configs/sites/*.json` on 2026-11-22. Engine `http` is the default; `default` follows `APP_DEFAULT_ENGINE` (resolved to `ai-crawler-avalai` on this instance). Descriptions explain the non-default engines.
 
+The table lists site-level engines. To assign `channel3` or another engine to an individual product, add its exact URL to `fetch.product_engines` in the corresponding site file. Check `source.engine` on the extraction response to see which engine ran. [Product overrides](ENGINES.md#23-the-fetch-block) · [Channel3 example](CHANNEL3_ENGINE_PROPOSAL.md#extractor-request)
+
 | Website | Site ID | Engine | Description |
 |---|---|---|---|
 | 1000bulbs.com | 1000bulbs | `http` | Page is server-rendered; the free http engine returns the full data (no price, specs or images when the page does not carry them). |

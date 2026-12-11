@@ -2,6 +2,8 @@
 
 The port setting and example URLs use the current HTTP default of 80. For current HTTPS deployment instructions, see the [Cloudflare HTTPS guide](CLOUDFLARE_HTTPS_SETUP.md).
 
+For current engine selection and structured provider results, see [the engine reference](ENGINES.md#23-the-fetch-block) and [Channel3 request and response examples](CHANNEL3_ENGINE_PROPOSAL.md#request-and-response-examples).
+
 ## 1. Summary
 
 Replace the current whole-site crawler design with a single, stateless HTTP endpoint. That design is only partly built today: no crawl runs automatically, category discovery runs only from tests, and product scraping is never called.

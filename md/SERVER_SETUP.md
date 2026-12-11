@@ -52,7 +52,7 @@ sudo ./deploy.sh sites
 
 Press Enter to keep the current list. To try a single enabled site, answer `n` when asked whether the current list is correct, enter `badomjip.com`, and press Enter to save. The command runs site config validation after the prompt.
 
-Browser, search and AI engines can stay off for this example. Enable the engine a site requires when you add a site that uses one. This example turns on Chromium if you need the browser engine.
+Browser, search, Channel3 and AI engines can stay off for this example. Enable the engine a site requires when you add a site that uses one. This example turns on Chromium if you need the browser engine.
 
 ```bash
 sudo ./deploy.sh browser enable
@@ -68,6 +68,14 @@ sudo ./deploy.sh browser enable
 ```
 
 Choose `chromium` and answer `y` to Xvfb to keep window mode. Once the browser launch check succeeds, continue to step 7. [Playwright release notes](https://github.com/microsoft/playwright/releases/tag/v1.61.0)
+
+#### Enable Channel3 for selected products
+
+Run `sudo ./deploy.sh channel3 enable` and enter the Channel3 API key at the hidden prompt. The command stores a newly entered key in `secrets/channel3_api_key` and updates `.env.production`. Use `sudo ./deploy.sh channel3 status` to check the settings, or `sudo ./deploy.sh channel3 disable` to turn the engine off while retaining its key.
+
+For Compose, set `APP_CHANNEL3_ENABLED=true` and `APP_CHANNEL3_API_KEY_FILE=/app/secrets/channel3_api_key` in `.env`. The host key file belongs in `secrets/channel3_api_key`.
+
+Add each selected URL to `fetch.product_engines` in its file under `configs/sites/`. Run `go run ./cmd/sitectl validate` before restarting the service to load the environment changes. Later site-config edits are picked up by the normal config reload. A selected product returns `ENGINE_UNAVAILABLE` on an instance where Channel3 is disabled. [Channel3 site config and environment settings](CHANNEL3_ENGINE_PROPOSAL.md#environment-variables)
 
 ### 6. Set up Swagger if you need it
 
@@ -157,6 +165,7 @@ APP_API_KEYS_FILE=secrets/menu-api-keys.json
 APP_API_KEY_PEPPER=
 APP_BROWSER_ENABLED=false
 APP_DUCKDUCKGO_ENABLED=false
+APP_CHANNEL3_ENABLED=false
 APP_AI_CRAWLER_ENABLED=false
 APP_DEFAULT_ENGINE=none
 EOF
@@ -184,6 +193,7 @@ Choose `1` (**Run server**). Leave that terminal open and run the API checks bel
 | `7` AI crawler | Choose `a` for AvalAI if you have its API key, or `c` for Cloudflare if you have an account ID and token. Enter the requested values, then press Enter at the submenu to return. |
 | `8` Learned configs | Choose `8` to list configs. To inspect an existing one, enter `show` and a domain from that list. Press Enter to return. |
 | `9` Default engine | Choose `3` in the submenu to set `none`. Hosts without a rule then return `SITE_NOT_CONFIGURED`. |
+| `10` Channel3 | View the status, enable Channel3, update its key, or disable it. |
 | `2` Delete all keys | Enter `n` if you opened this by mistake. To clear the demo keys, answer `y` and type `remove all`. Use choice `5` to issue a fresh key. |
 | `0` Exit | Enter `0` to close the menu without starting the server. |
 

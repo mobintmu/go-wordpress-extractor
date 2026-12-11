@@ -165,6 +165,10 @@ In Docker, the key file is `secrets/.env.apikeys`. The service checks it every 3
 
 ---
 
+## Channel3 provider key
+
+Enable the engine with `APP_CHANNEL3_ENABLED=true`. Set `APP_CHANNEL3_API_KEY_FILE` to a file containing only the provider key, such as `secrets/channel3_api_key` for the local server or `/app/secrets/channel3_api_key` in Compose. You can also set `APP_CHANNEL3_API_KEY` directly. The direct value takes precedence. The extractor client keeps using its existing `gwp_...` key. [Channel3 engine settings](CHANNEL3_ENGINE_PROPOSAL.md#environment-variables)
+
 ## Everyday key commands
 
 Run these with the same pepper loaded (step A2), or with `docker compose run --rm apikey ...` instead of `go run ./cmd/apikey ...`.

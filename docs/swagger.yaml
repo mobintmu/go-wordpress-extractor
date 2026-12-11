@@ -73,6 +73,18 @@ definitions:
     - code
     - message
     type: object
+  Channel3Evidence:
+    properties:
+      attempts:
+        example: 1
+        type: integer
+      http_status:
+        example: 429
+        type: integer
+      retry_after:
+        example: "5"
+        type: string
+    type: object
   Evidence:
     properties:
       ai:
@@ -90,6 +102,11 @@ definitions:
       body_sha256:
         example: 9f2c0d7ab1
         type: string
+      channel3:
+        allOf:
+        - $ref: '#/definitions/Channel3Evidence'
+        description: Upstream request details for Channel3, separate from merchant
+          page evidence.
       content_type:
         example: text/html; charset=UTF-8
         type: string
@@ -145,6 +162,7 @@ definitions:
           SOURCE_SERVER_ERROR, HTTP_ERROR, ROBOTS_DISALLOWED, REDIRECT_NOT_ALLOWED, TOO_MANY_REDIRECTS,
           UNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,
           REQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,
+          CHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,
           SEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,
           AI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.
         example: SELECTOR_NOT_FOUND
@@ -817,6 +835,7 @@ definitions:
         - ai-crawler-avalai
         - ai-crawler-cloudflare
         - ai-crawler-gapgpt
+        - channel3
         example: duckduckgo
         type: string
       fetched_with:
@@ -849,8 +868,8 @@ definitions:
         example: 1
         type: integer
       site_contacted:
-        description: False for the search engines, which never contact the product's
-          site.
+        description: False when the extractor does not contact the product's site
+          directly, including Channel3 and search engines.
         example: false
         type: boolean
       sources:
@@ -920,6 +939,7 @@ definitions:
         - NOT_IN_SEARCH_RESULTS
         - NOT_CONFIGURED
         - AI_NOT_GROUNDED
+        - NOT_IN_CHANNEL3_RESPONSE
         example: NOT_IN_SEARCH_RESULTS
         type: string
     required:
