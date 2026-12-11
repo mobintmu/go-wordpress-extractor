@@ -117,6 +117,7 @@ func TestEngineExamples(t *testing.T) {
 	doc := build(t)
 	paths := obj(doc["paths"])
 	engineOp := obj(obj(paths[extractEnginePath])["post"])
+	engineDescription, _ := engineOp["description"].(string)
 	extractOp := obj(obj(paths[ExtractPath])["post"])
 	description, _ := extractOp["description"].(string)
 	if id, _ := engineOp["operationId"].(string); id == "" || !strings.Contains(description, "(#/Extraction/"+id+")") {
@@ -151,6 +152,9 @@ func TestEngineExamples(t *testing.T) {
 	for _, name := range allowed {
 		if !seen[name.(string)] {
 			t.Errorf("missing example for engine %q", name)
+		}
+		if !strings.Contains(engineDescription, "\n| `"+name.(string)+"`") {
+			t.Errorf("the engine operation is missing a table row for %q", name)
 		}
 	}
 }

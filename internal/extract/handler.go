@@ -102,7 +102,25 @@ func (h *Handler) Handle(c *gin.Context) {
 //	@ID			post_api_v1_extract_engine
 //	@Description	Selects one engine for this request. The default is http. Site rules and instance engine settings apply.
 //	@Description	Both extraction outcomes return HTTP 200. Read status for the result. A disabled engine returns ENGINE_UNAVAILABLE when the URL is eligible for extraction.
-//	@Description	Choose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) lists every engine and links to the product pages.
+//	@Description	Choose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) links to the product pages.
+//	@Description
+//	@Description	### Supported engines
+//	@Description
+//	@Description	| Engine | Kind | Contacts the site? | Product data | Needs a key | Typical speed | Turned on by |
+//	@Description	| --- | --- | --- | --- | --- | --- | --- |
+//	@Description	| `http` (default) | Page fetch + selectors | Yes | Full | No | Under 1 s | Always on |
+//	@Description	| `browser` | Page fetch in Chrome + selectors | Yes | Full, including JavaScript pages | No | 3–10 s | `APP_BROWSER_ENABLED` |
+//	@Description	| `ai-crawler-avalai` | Page fetch + LLM (AvalAI) | Yes, except with `ai_fetch: "web_search"` | Full, with values checked against the page. Web search results are unverified. | AvalAI key | 3–15 s, billed by tokens | `APP_AI_CRAWLER_ENABLED` + AvalAI key |
+//	@Description	| `ai-crawler-gapgpt` | Page fetch + LLM (GapGPT) | Yes | Full, with values checked against the page | GapGPT key | Varies, billed by tokens | `APP_AI_CRAWLER_ENABLED` + GapGPT key. [Setup guide](https://github.com/mobintmu/go-wordpress-extractor/blob/main/md/AI_CRAWLER_GAPGPT.md) |
+//	@Description	| `ai-crawler-cloudflare` | Page fetch + LLM (Cloudflare AI Gateway) | Yes | Full, with values checked against the page | Cloudflare account ID + token | 3–15 s, billed by tokens | `APP_AI_CRAWLER_ENABLED` + account ID + token |
+//	@Description	| `duckduckgo` | Search results page | No | Partial (title, URL, snippet) | No | About 1 s | `APP_DUCKDUCKGO_ENABLED` |
+//	@Description	| `brave` | Brave Search API | No | Partial | Brave API key | About 1 s | `APP_BRAVE_ENABLED` + key |
+//	@Description	| `mojeek` | Search results page | No | Partial | No | About 1 s | `APP_MOJEEK_ENABLED` |
+//	@Description	| `yahoo` | Search results page (Bing index) | No | Partial | No | About 1 s | `APP_YAHOO_ENABLED` |
+//	@Description	| `yandex` | Search results page | No | Partial | No | About 1 s | `APP_YANDEX_ENABLED` |
+//	@Description	| `channel3` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | `APP_CHANNEL3_ENABLED` + key |
+//	@Description
+//	@Description	The key column refers to provider credentials. Every request to this endpoint requires the extractor's `X-API-Key`.
 //	@Tags			Extraction
 //	@Accept			json
 //	@Produce		json
