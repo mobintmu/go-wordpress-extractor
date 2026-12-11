@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"strings"
 
 	"github.com/getkin/kin-openapi/openapi2"
 	"github.com/getkin/kin-openapi/openapi2conv"
@@ -15,6 +17,8 @@ import (
 
 // ExtractPath is the operation that gets ExtractExamples.
 const ExtractPath = "/api/v1/extract"
+
+const extractEnginePath = "/api/v1/extract/engine"
 
 // FromSwagger2 converts a Swagger 2.0 JSON document to OpenAPI 3, points
 // the server at the origin the UI was loaded from, and adds the extract
@@ -48,16 +52,25 @@ func ExampleKey(i int) string {
 }
 
 func addExtractExamples(doc *openapi3.T) error {
-	item := doc.Paths.Find(ExtractPath)
-	if item == nil || item.Post == nil || item.Post.RequestBody == nil || item.Post.RequestBody.Value == nil {
-		return fmt.Errorf("POST %s with a request body is not in the doc", ExtractPath)
+	operation, media, err := extractOperation(doc, ExtractPath)
+	if err != nil {
+		return err
 	}
-	media := item.Post.RequestBody.Value.Content.Get("application/json")
-	if media == nil {
-		return fmt.Errorf("POST %s has no application/json body", ExtractPath)
+	_, engineMedia, err := extractOperation(doc, extractEnginePath)
+	if err != nil {
+		return err
 	}
+	sites := make(map[string]*url.URL, len(ExtractExamples))
+	productLinks := make([]string, 0, len(ExtractExamples))
 	media.Examples = make(openapi3.Examples, len(ExtractExamples))
 	for i, ex := range ExtractExamples {
+		product, err := url.Parse(ex.URL)
+		if err != nil {
+			return fmt.Errorf("parse product URL for example %s: %w", ex.Key, err)
+		}
+		sites[ex.Key] = product
+		productLinks = append(productLinks, productLink(product))
+
 		e := openapi3.NewExample(map[string]any{"url": ex.URL, "request_id": ex.RequestID})
 		e.Summary = ex.Summary
 		e.Description = ex.Description
@@ -65,8 +78,45 @@ func addExtractExamples(doc *openapi3.T) error {
 		// (showing the summary), so the index keeps ExtractExamples' order.
 		media.Examples[ExampleKey(i)] = &openapi3.ExampleRef{Value: e}
 	}
+
+	var engineTable strings.Builder
+	engineTable.WriteString("\n\n### Extraction engines\n\n| Engine | Example product | Requirements |\n| --- | --- | --- |\n")
+	engineMedia.Examples = make(openapi3.Examples, len(engineExamples))
+	for i, ex := range engineExamples {
+		product := sites[ex.SiteKey]
+		if product == nil {
+			return fmt.Errorf("engine example %s references unknown site %s", ex.Engine, ex.SiteKey)
+		}
+		e := openapi3.NewExample(map[string]any{
+			"url": product.String(), "engine": ex.Engine, "request_id": ex.Engine + "-example",
+		})
+		e.Summary = ex.Engine + " · " + strings.TrimPrefix(product.Hostname(), "www.")
+		e.Description = "[Open the example product](<" + product.String() + ">). " + ex.Requirements
+		key := fmt.Sprintf("%02d-%s", i+1, ex.Engine)
+		engineMedia.Examples[key] = &openapi3.ExampleRef{Value: e}
+		fmt.Fprintf(&engineTable, "| `%s` | %s | %s |\n", ex.Engine, productLink(product), ex.Requirements)
+	}
+	operation.Description += engineTable.String() + "\n### Product URLs from the Examples dropdown\n\n" + strings.Join(productLinks, " · ")
+
 	// Swagger UI pre-fills the body from example, which would win over the
 	// dropdown; the schema's property examples still document the fields.
 	media.Example = nil
+	engineMedia.Example = nil
 	return nil
+}
+
+func productLink(product *url.URL) string {
+	return fmt.Sprintf("[%s](<%s>)", strings.TrimPrefix(product.Hostname(), "www."), product)
+}
+
+func extractOperation(doc *openapi3.T, path string) (*openapi3.Operation, *openapi3.MediaType, error) {
+	item := doc.Paths.Find(path)
+	if item == nil || item.Post == nil || item.Post.RequestBody == nil || item.Post.RequestBody.Value == nil {
+		return nil, nil, fmt.Errorf("POST %s with a request body is not in the doc", path)
+	}
+	media := item.Post.RequestBody.Value.Content.Get("application/json")
+	if media == nil {
+		return nil, nil, fmt.Errorf("POST %s has no application/json body", path)
+	}
+	return item.Post, media, nil
 }

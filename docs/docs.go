@@ -53,7 +53,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Fetches one product page and returns the product (status success) or the root cause with evidence (status failed).\nBoth results return HTTP 200, so clients must read the status field. Only error.code HTTP_NOT_FOUND means the product is gone.\nEach request responds within APP_MAX_REQUEST_DURATION (3 minutes); set the client timeout to 190 seconds.\n\n**Try it out:** click Authorize and enter a client key (gwp_...), pick a site under Examples above the request body, then click Execute.\nEach example's note says which engine and settings the site needs. If a call returns HTTP_NOT_FOUND, the sample product was removed; use a current product URL from the same site.",
+                "description": "Fetches one product page and returns the product (status success) or the root cause with evidence (status failed).\nBoth results return HTTP 200, so clients must read the status field. Only error.code HTTP_NOT_FOUND means the product is gone.\nEach request responds within APP_MAX_REQUEST_DURATION (3 minutes); set the client timeout to 190 seconds.\n\n**Try it out:** click Authorize and enter a client key (gwp_...), pick a site under Examples above the request body, then click Execute.\nEach example's note says which engine and settings the site needs. If a call returns HTTP_NOT_FOUND, the sample product was removed; use a current product URL from the same site.\n\n[Choose an engine and try its request example](#/Extraction/post_api_v1_extract_engine). This operation selects the engine from the site's configuration.",
                 "consumes": [
                     "application/json"
                 ],
@@ -84,6 +84,76 @@ const docTemplate = `{
                     },
                     "400": {
                         "description": "INVALID_REQUEST: body is not valid JSON, exceeds 1 MiB, or url is missing. INVALID_URL: url is malformed or not http/https.",
+                        "schema": {
+                            "$ref": "#/definitions/ApiError"
+                        }
+                    },
+                    "401": {
+                        "description": "UNAUTHORIZED: the API key is missing, unknown, revoked, or expired.",
+                        "schema": {
+                            "$ref": "#/definitions/ApiError"
+                        }
+                    },
+                    "429": {
+                        "description": "TOO_MANY_REQUESTS: no capacity, or the site already has a running extraction.",
+                        "schema": {
+                            "$ref": "#/definitions/ApiError"
+                        },
+                        "headers": {
+                            "Retry-After": {
+                                "type": "integer",
+                                "description": "Seconds to wait before retrying."
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "SHUTTING_DOWN: this instance is draining.",
+                        "schema": {
+                            "$ref": "#/definitions/ApiError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/extract/engine": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "Selects one engine for this request. The default is http. Site rules and instance engine settings apply.\nBoth extraction outcomes return HTTP 200. Read status for the result. A disabled engine returns ENGINE_UNAVAILABLE when the URL is eligible for extraction.\nChoose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) lists every engine and links to the product pages.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Extraction"
+                ],
+                "summary": "Extract one product using a selected engine",
+                "operationId": "post_api_v1_extract_engine",
+                "parameters": [
+                    {
+                        "description": "Product page URL and optional engine",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ExtractEngineRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Processing ran. Read the status field for the result.",
+                        "schema": {
+                            "$ref": "#/definitions/ExtractResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "INVALID_REQUEST: invalid body, missing url, or unknown engine. INVALID_URL: malformed or unsupported URL.",
                         "schema": {
                             "$ref": "#/definitions/ApiError"
                         }
@@ -436,6 +506,44 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/SelectorTraceStep"
                     }
+                }
+            }
+        },
+        "ExtractEngineRequest": {
+            "type": "object",
+            "required": [
+                "url"
+            ],
+            "properties": {
+                "engine": {
+                    "description": "The engine to use for this request. Defaults to http when omitted.",
+                    "type": "string",
+                    "default": "http",
+                    "enum": [
+                        "http",
+                        "browser",
+                        "ai-crawler-avalai",
+                        "ai-crawler-gapgpt",
+                        "ai-crawler-cloudflare",
+                        "duckduckgo",
+                        "brave",
+                        "mojeek",
+                        "yahoo",
+                        "yandex",
+                        "channel3"
+                    ]
+                },
+                "request_id": {
+                    "description": "Echoed in the response and logs. Generated if missing.",
+                    "type": "string",
+                    "maxLength": 128,
+                    "example": "badomjip-1"
+                },
+                "url": {
+                    "description": "One product page, on a domain with a site config.",
+                    "type": "string",
+                    "format": "uri",
+                    "example": "https://badomjip.com/product/almondbutter400/"
                 }
             }
         },

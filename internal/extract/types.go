@@ -86,6 +86,13 @@ type Request struct {
 	RequestID string `json:"request_id,omitempty" example:"badomjip-1" maxLength:"128"`
 } //@name ExtractRequest
 
+// EngineRequest is the body of POST /api/v1/extract/engine.
+type EngineRequest struct {
+	Request
+	// The engine to use for this request. Defaults to http when omitted.
+	Engine string `json:"engine,omitempty" enums:"http,browser,ai-crawler-avalai,ai-crawler-gapgpt,ai-crawler-cloudflare,duckduckgo,brave,mojeek,yahoo,yandex,channel3" default:"http"`
+} //@name ExtractEngineRequest
+
 // Response is the single object returned for both results.
 //
 // status is always present. product, warnings, completeness and

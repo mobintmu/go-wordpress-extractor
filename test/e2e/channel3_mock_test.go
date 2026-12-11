@@ -72,7 +72,7 @@ func TestChannel3Mock(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch target.Path {
 		case "/product/variant":
-			if target.Query().Get("uid") != "123" {
+			if uid := target.Query().Get("uid"); uid != "123" && uid != "456" {
 				t.Errorf("lookup omitted the variant: %s", target)
 			}
 			fmt.Fprint(w, `{"product":{"title":"  Ceramic Sink  ","description":"White ceramic.",
@@ -212,6 +212,27 @@ func TestChannel3Mock(t *testing.T) {
 	if !strings.Contains(string(r.Raw), `extract_channel3_lookup_duration_seconds_count{status="429",code="CHANNEL3_RATE_LIMITED"} 1`) {
 		t.Error("missing the Channel3 rate-limit metric")
 	}
+
+	t.Run("request engine overrides the site and product settings", func(t *testing.T) {
+		const path = "/api/v1/extract/engine"
+		selected := e.Post(path, e.Key, map[string]string{
+			"url": target("variant?uid=456"), "engine": "channel3", "request_id": "select-channel3",
+		})
+		selected.Success(t)
+		wantStr(t, selected, map[string]string{
+			"source.engine": "channel3", "product.title": "Ceramic Sink", "request_id": "select-channel3",
+		})
+
+		body := map[string]string{"url": target("variant?uid=123")}
+		defaulted := e.Post(path, e.Key, body)
+		defaulted.Success(t)
+		wantStr(t, defaulted, map[string]string{"source.engine": "http", "product.title": "From the merchant"})
+
+		body["engine"] = "http"
+		original := e.Post("/api/v1/extract", e.Key, body)
+		original.Success(t)
+		wantStr(t, original, map[string]string{"source.engine": "channel3"})
+	})
 }
 
 func TestChannel3Disabled(t *testing.T) {
@@ -223,6 +244,14 @@ func TestChannel3Disabled(t *testing.T) {
 		},
 	})
 	e.Extract(target).Failed(t, "ENGINE_UNAVAILABLE", "fetch", "service", true)
+	const path = "/api/v1/extract/engine"
+	body := map[string]string{"url": target, "engine": "channel3"}
+	for _, key := range []string{"", e.Revoked, e.Expired} {
+		e.Post(path, key, body).APIError(t, http.StatusUnauthorized, "UNAUTHORIZED")
+	}
+	e.Post(path, e.Key, body).Failed(t, "ENGINE_UNAVAILABLE", "fetch", "service", true)
+	body["engine"] = "unsupported"
+	e.Post(path, e.Key, body).APIError(t, http.StatusBadRequest, "INVALID_REQUEST")
 	if e.Shop.TotalHits() != 0 {
 		t.Fatal("the disabled selection should not contact the merchant")
 	}

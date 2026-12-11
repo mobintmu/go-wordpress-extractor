@@ -78,6 +78,8 @@ func (h *Handler) reject(c *gin.Context, log *zap.Logger, status int, code, msg,
 //	@Description
 //	@Description	**Try it out:** click Authorize and enter a client key (gwp_...), pick a site under Examples above the request body, then click Execute.
 //	@Description	Each example's note says which engine and settings the site needs. If a call returns HTTP_NOT_FOUND, the sample product was removed; use a current product URL from the same site.
+//	@Description
+//	@Description	[Choose an engine and try its request example](#/Extraction/post_api_v1_extract_engine). This operation selects the engine from the site's configuration.
 //	@Tags			Extraction
 //	@Accept			json
 //	@Produce		json
@@ -91,6 +93,33 @@ func (h *Handler) reject(c *gin.Context, log *zap.Logger, status int, code, msg,
 //	@Failure		503		{object}	APIError	"SHUTTING_DOWN: this instance is draining."
 //	@Router			/api/v1/extract [post]
 func (h *Handler) Handle(c *gin.Context) {
+	h.handle(c, false)
+}
+
+// HandleWithEngine godoc
+//
+//	@Summary		Extract one product using a selected engine
+//	@ID			post_api_v1_extract_engine
+//	@Description	Selects one engine for this request. The default is http. Site rules and instance engine settings apply.
+//	@Description	Both extraction outcomes return HTTP 200. Read status for the result. A disabled engine returns ENGINE_UNAVAILABLE when the URL is eligible for extraction.
+//	@Description	Choose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) lists every engine and links to the product pages.
+//	@Tags			Extraction
+//	@Accept			json
+//	@Produce		json
+//	@Security		ApiKeyAuth
+//	@Param			request	body		EngineRequest	true	"Product page URL and optional engine"
+//	@Success		200		{object}	Response	"Processing ran. Read the status field for the result."
+//	@Failure		400		{object}	APIError	"INVALID_REQUEST: invalid body, missing url, or unknown engine. INVALID_URL: malformed or unsupported URL."
+//	@Failure		401		{object}	APIError	"UNAUTHORIZED: the API key is missing, unknown, revoked, or expired."
+//	@Failure		429		{object}	APIError	"TOO_MANY_REQUESTS: no capacity, or the site already has a running extraction."
+//	@Header			429		{integer}	Retry-After	"Seconds to wait before retrying."
+//	@Failure		503		{object}	APIError	"SHUTTING_DOWN: this instance is draining."
+//	@Router			/api/v1/extract/engine [post]
+func (h *Handler) HandleWithEngine(c *gin.Context) {
+	h.handle(c, true)
+}
+
+func (h *Handler) handle(c *gin.Context, selectEngine bool) {
 	keyID, _ := c.Get(apikey.ContextKeyID)
 	log := h.log.With(zap.Any("key_id", keyID))
 	if h.drain.Draining() {
@@ -99,9 +128,13 @@ func (h *Handler) Handle(c *gin.Context) {
 	}
 
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, MaxBodyBytes)
-	var req Request
+	var req EngineRequest
+	var body any = &req.Request
+	if selectEngine {
+		body = &req
+	}
 	dec := json.NewDecoder(c.Request.Body)
-	if err := dec.Decode(&req); err != nil {
+	if err := dec.Decode(body); err != nil {
 		var tooBig *http.MaxBytesError
 		msg := "The request body must be a JSON object."
 		if errors.As(err, &tooBig) {
@@ -123,6 +156,18 @@ func (h *Handler) Handle(c *gin.Context) {
 		h.reject(c, log, http.StatusBadRequest, CodeInvalidURL, err.Error(), "invalid_url")
 		return
 	}
+	if selectEngine {
+		switch req.Engine {
+		case "":
+			req.Engine = siteconfig.EngineHTTP
+		case siteconfig.EngineHTTP, siteconfig.EngineBrowser, siteconfig.EngineChannel3:
+		default:
+			if !siteconfig.IsAIEngine(req.Engine) && !siteconfig.IsSearchEngine(req.Engine) {
+				h.reject(c, log, http.StatusBadRequest, CodeInvalidRequest, "The engine field must name a supported extraction engine.", "invalid_request")
+				return
+			}
+		}
+	}
 	if req.RequestID == "" {
 		req.RequestID = newRequestID()
 	}
@@ -143,7 +188,7 @@ func (h *Handler) Handle(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), h.cfg.MaxRequestDuration)
 	defer cancel()
 
-	resp, err := h.svc.Run(ctx, req.RequestID, target)
+	resp, err := h.svc.run(ctx, req.RequestID, target, req.Engine)
 	if errors.Is(err, ErrSiteBusy) {
 		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(h.limiter.SiteWait().Seconds()))+1))
 		h.reject(c, log, http.StatusTooManyRequests, CodeTooManyRequests, "This site already has a running extraction.", "site_busy")

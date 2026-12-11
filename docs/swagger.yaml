@@ -152,6 +152,37 @@ definitions:
           $ref: '#/definitions/SelectorTraceStep'
         type: array
     type: object
+  ExtractEngineRequest:
+    properties:
+      engine:
+        default: http
+        description: The engine to use for this request. Defaults to http when omitted.
+        enum:
+        - http
+        - browser
+        - ai-crawler-avalai
+        - ai-crawler-gapgpt
+        - ai-crawler-cloudflare
+        - duckduckgo
+        - brave
+        - mojeek
+        - yahoo
+        - yandex
+        - channel3
+        type: string
+      request_id:
+        description: Echoed in the response and logs. Generated if missing.
+        example: badomjip-1
+        maxLength: 128
+        type: string
+      url:
+        description: One product page, on a domain with a site config.
+        example: https://badomjip.com/product/almondbutter400/
+        format: uri
+        type: string
+    required:
+    - url
+    type: object
   ExtractError:
     properties:
       code:
@@ -1001,6 +1032,8 @@ paths:
 
         **Try it out:** click Authorize and enter a client key (gwp_...), pick a site under Examples above the request body, then click Execute.
         Each example's note says which engine and settings the site needs. If a call returns HTTP_NOT_FOUND, the sample product was removed; use a current product URL from the same site.
+
+        [Choose an engine and try its request example](#/Extraction/post_api_v1_extract_engine). This operation selects the engine from the site's configuration.
       parameters:
       - description: One product page URL
         in: body
@@ -1041,6 +1074,57 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: Extract one product from a product page
+      tags:
+      - Extraction
+  /api/v1/extract/engine:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Selects one engine for this request. The default is http. Site rules and instance engine settings apply.
+        Both extraction outcomes return HTTP 200. Read status for the result. A disabled engine returns ENGINE_UNAVAILABLE when the URL is eligible for extraction.
+        Choose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) lists every engine and links to the product pages.
+      operationId: post_api_v1_extract_engine
+      parameters:
+      - description: Product page URL and optional engine
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/ExtractEngineRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Processing ran. Read the status field for the result.
+          schema:
+            $ref: '#/definitions/ExtractResponse'
+        "400":
+          description: 'INVALID_REQUEST: invalid body, missing url, or unknown engine.
+            INVALID_URL: malformed or unsupported URL.'
+          schema:
+            $ref: '#/definitions/ApiError'
+        "401":
+          description: 'UNAUTHORIZED: the API key is missing, unknown, revoked, or
+            expired.'
+          schema:
+            $ref: '#/definitions/ApiError'
+        "429":
+          description: 'TOO_MANY_REQUESTS: no capacity, or the site already has a
+            running extraction.'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying.
+              type: integer
+          schema:
+            $ref: '#/definitions/ApiError'
+        "503":
+          description: 'SHUTTING_DOWN: this instance is draining.'
+          schema:
+            $ref: '#/definitions/ApiError'
+      security:
+      - ApiKeyAuth: []
+      summary: Extract one product using a selected engine
       tags:
       - Extraction
   /api/v1/sites:

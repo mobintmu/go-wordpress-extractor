@@ -28,6 +28,7 @@ import (
 // RegisterRoutes wires every endpoint:
 //
 //	POST /api/v1/extract      API key in X-API-Key
+//	POST /api/v1/extract/engine  API key in X-API-Key
 //	GET  /api/v1/sites        API key in X-API-Key
 //	GET  /api/v1/active       API key in X-API-Key
 //	GET  /metrics             API key in X-API-Key (JSON, or Prometheus text)
@@ -47,6 +48,7 @@ func RegisterRoutes(engine *gin.Engine, h *health.Health, ex *extract.Handler, s
 	v1 := engine.Group("/api/v1")
 	auth := apikey.Middleware(keys, func() { m.Reject("unauthorized") })
 	v1.POST("/extract", auth, ex.Handle)
+	v1.POST("/extract/engine", auth, ex.HandleWithEngine)
 	v1.GET("/sites", auth, st.List)
 	v1.GET("/active", auth, ActiveHandler(lim))
 

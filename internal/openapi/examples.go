@@ -1,5 +1,7 @@
 package openapi
 
+import "go-wordpress/internal/siteconfig"
+
 // Example is one sample request for POST /api/v1/extract. Swagger UI lists
 // these in the Examples dropdown above the request body.
 type Example struct {
@@ -414,4 +416,21 @@ var ExtractExamples = []Example{
 		URL:       "https://www.wayfair.com/furniture/pdp/mercer41-55-w-8-drawer-dresser-w118377980.html?piid=2115584224",
 		RequestID: "wayfair-ai-1", AIRule: true,
 	},
+}
+
+// engineExamples picks a sample from ExtractExamples for each selectable engine.
+var engineExamples = []struct {
+	Engine, SiteKey, Requirements string
+}{
+	{siteconfig.EngineHTTP, "1000bulbs", "Always available. This is the default."},
+	{siteconfig.EngineBrowser, "emser", "`APP_BROWSER_ENABLED` and Chrome"},
+	{siteconfig.EngineAICrawler, "dap", "`APP_AI_CRAWLER_ENABLED` and an AvalAI API key"},
+	{siteconfig.EngineAIGapGPT, "dap", "`APP_AI_CRAWLER_ENABLED` and a GapGPT API key"},
+	{siteconfig.EngineAICloudflare, "dap", "`APP_AI_CRAWLER_ENABLED` and a Cloudflare account ID and token"},
+	{siteconfig.EngineDuckDuckGo, "fergusonhome", "`APP_DUCKDUCKGO_ENABLED`"},
+	{siteconfig.EngineBrave, "fergusonhome", "`APP_BRAVE_ENABLED` and a Brave API key"},
+	{siteconfig.EngineMojeek, "fergusonhome", "`APP_MOJEEK_ENABLED`"},
+	{siteconfig.EngineYahoo, "fergusonhome", "`APP_YAHOO_ENABLED`"},
+	{siteconfig.EngineYandex, "fergusonhome", "`APP_YANDEX_ENABLED`"},
+	{siteconfig.EngineChannel3, "westelm", "`APP_CHANNEL3_ENABLED` and a Channel3 API key"},
 }

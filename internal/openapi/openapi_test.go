@@ -45,7 +45,9 @@ func TestFromSwagger2IsOpenAPI3(t *testing.T) {
 }
 
 func TestExtractExamples(t *testing.T) {
-	media := obj(obj(obj(obj(obj(obj(build(t)["paths"])[ExtractPath])["post"])["requestBody"])["content"])["application/json"])
+	op := obj(obj(obj(build(t)["paths"])[ExtractPath])["post"])
+	description, _ := op["description"].(string)
+	media := obj(obj(obj(op["requestBody"])["content"])["application/json"])
 	if _, ok := media["example"]; ok {
 		t.Error("a single example would override the Examples dropdown")
 	}
@@ -90,6 +92,9 @@ func TestExtractExamples(t *testing.T) {
 			t.Errorf("%s url %q is not an https URL", ex.Key, ex.URL)
 			continue
 		}
+		if !strings.Contains(description, "](<"+u.String()+">") {
+			t.Errorf("the extraction description is missing a link to %s", u)
+		}
 		domain := strings.TrimPrefix(u.Hostname(), "www.")
 		if ex.AIRule {
 			// Served by the AI crawler's default rule, so it must have no config.
@@ -105,5 +110,47 @@ func TestExtractExamples(t *testing.T) {
 			t.Errorf("two examples for %s", domain)
 		}
 		seen[domain] = true
+	}
+}
+
+func TestEngineExamples(t *testing.T) {
+	doc := build(t)
+	paths := obj(doc["paths"])
+	engineOp := obj(obj(paths[extractEnginePath])["post"])
+	extractOp := obj(obj(paths[ExtractPath])["post"])
+	description, _ := extractOp["description"].(string)
+	if id, _ := engineOp["operationId"].(string); id == "" || !strings.Contains(description, "(#/Extraction/"+id+")") {
+		t.Error("the extraction description is missing a link to the engine operation")
+	}
+	media := obj(obj(obj(engineOp["requestBody"])["content"])["application/json"])
+	examples := obj(media["examples"])
+	schemas := obj(obj(doc["components"])["schemas"])
+	engine := obj(obj(obj(schemas["ExtractEngineRequest"])["properties"])["engine"])
+	allowed, _ := engine["enum"].([]any)
+	if len(allowed) == 0 || len(examples) != len(allowed) {
+		t.Fatalf("got %d examples for %d allowed engines", len(examples), len(allowed))
+	}
+
+	seen := make(map[string]bool, len(examples))
+	for key, example := range examples {
+		value := obj(obj(example)["value"])
+		name, _ := value["engine"].(string)
+		if seen[name] {
+			t.Errorf("duplicate example for engine %q", name)
+		}
+		seen[name] = true
+		target, _ := value["url"].(string)
+		product, err := url.Parse(target)
+		if err != nil || product.Scheme != "https" || product.Hostname() == "" {
+			t.Errorf("%s has an invalid product URL %q", key, target)
+		}
+		if !strings.Contains(description, "| `"+name+"` | ") {
+			t.Errorf("the extraction description is missing engine %q", name)
+		}
+	}
+	for _, name := range allowed {
+		if !seen[name.(string)] {
+			t.Errorf("missing example for engine %q", name)
+		}
 	}
 }

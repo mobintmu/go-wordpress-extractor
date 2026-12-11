@@ -64,7 +64,12 @@ var ErrSiteBusy = limiter.ErrSiteBusy
 // Run processes one request. target must already be a valid absolute
 // http(s) URL. It returns ErrSiteBusy instead of a result when the site
 // slot could not be acquired.
-func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (resp *Response, err error) {
+func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (*Response, error) {
+	return s.run(ctx, requestID, target, "")
+}
+
+// run uses the site engine selection when engine is empty.
+func (s *Service) run(ctx context.Context, requestID string, target *url.URL, engine string) (resp *Response, err error) {
 	start := s.now().UTC()
 	resp = &Response{RequestID: requestID, URL: target.String(), StartedAt: start}
 	stage := diagnose.StageConfig
@@ -86,7 +91,7 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 	// built-in AI rule for any other host (when it is on).
 	snap := s.sites.Snapshot()
 	entry := snap.Lookup(target.Hostname())
-	if entry == nil {
+	if entry == nil && engine != siteconfig.EngineHTTP && engine != siteconfig.EngineBrowser {
 		entry = snap.Default
 	}
 	if entry == nil {
@@ -114,6 +119,11 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 	if !site.MatchesProductPath(target.Path) {
 		s.fail(resp, notProduct(target, site, ""), nil)
 		return resp, nil
+	}
+	if engine != "" {
+		site = site.WithEngine(engine)
+		site.Fetch.ProductEngines = nil
+		site.Fetch.AlternateEngines = nil
 	}
 
 	// Wait for this site's turn.
@@ -143,7 +153,7 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 		return s.finishSearch(resp, site, file, page), nil
 	}
 	if page.AI != nil {
-		return s.finishAI(resp, entry, site, file, page, target), nil
+		return s.finishAI(resp, site, file, page, target, engine == "" && entry.Origin == siteconfig.OriginDefault), nil
 	}
 	final := page.FinalURL
 	if final == nil {
@@ -167,7 +177,7 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 			"The request's time limit was reached while parsing the page.").At(diagnose.StageExtract), evidenceFrom(page))
 		return resp, nil
 	}
-	if out.failure != nil && entry.Origin == siteconfig.OriginLearned && site.Fetch.ProductEngines[target.String()] == "" && selectorFailure(out.failure.Code) {
+	if out.failure != nil && engine == "" && entry.Origin == siteconfig.OriginLearned && site.Fetch.ProductEngines[target.String()] == "" && selectorFailure(out.failure.Code) {
 		// The learned selectors failed: count it, and let the AI crawler
 		// answer this request so the client still gets a product.
 		s.learner.Result(entry, false)
@@ -193,7 +203,9 @@ func (s *Service) Run(ctx context.Context, requestID string, target *url.URL) (r
 	if entry.Origin == siteconfig.OriginLearned {
 		resp.Warnings = append(resp.Warnings, Warning{Code: WarnLearnedConfig,
 			Message: "Selectors were learned by the AI crawler and not reviewed by a person."})
-		s.learner.Result(entry, true)
+		if engine == "" {
+			s.learner.Result(entry, true)
+		}
 	}
 	return resp, nil
 }
@@ -227,7 +239,7 @@ func (s *Service) learnedFallback(ctx context.Context, resp *Response, entry *si
 		s.fail(resp, diagnose.New(diagnose.InternalError, diagnose.ConfidenceHigh, "The AI crawler fallback returned no AI result.").At(diagnose.StageExtract), evidenceFrom(page))
 		return resp
 	}
-	s.finishAI(resp, entry, aiSite, file, page, target)
+	s.finishAI(resp, aiSite, file, page, target, false)
 	if resp.Status == StatusSuccess {
 		resp.Warnings = append([]Warning{{Code: WarnLearnedConfigFailed,
 			Message: "The learned selectors failed on this page; the AI crawler extracted it instead."}}, resp.Warnings...)
@@ -238,7 +250,7 @@ func (s *Service) learnedFallback(ctx context.Context, resp *Response, entry *si
 // finishAI builds the result from the AI crawler's answer, after checking
 // every value against the page. A success on a host without a site config
 // teaches the learner.
-func (s *Service) finishAI(resp *Response, entry *siteconfig.Entry, site *siteconfig.Site, file string, page *fetch.Page, target *url.URL) *Response {
+func (s *Service) finishAI(resp *Response, site *siteconfig.Site, file string, page *fetch.Page, target *url.URL, learn bool) *Response {
 	out := fromAI(site, file, page, target)
 	if out.failure != nil {
 		ev := evidenceFrom(page)
@@ -257,7 +269,7 @@ func (s *Service) finishAI(resp *Response, entry *siteconfig.Entry, site *siteco
 	resp.Completeness = completeness(resp.UnavailableFields)
 
 	// Nothing to learn from without the page (ai_fetch web_search).
-	if s.learner != nil && entry.Origin == siteconfig.OriginDefault && page.AI.FetchedWith != siteconfig.AIFetchWebSearch {
+	if learn && s.learner != nil && page.AI.FetchedWith != siteconfig.AIFetchWebSearch {
 		p := page.AI.Product
 		final := page.FinalURL
 		if final == nil {
