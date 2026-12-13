@@ -63,8 +63,9 @@ const (
 	// The page was fetched, but the field was not on it (http, browser).
 	ReasonNotOnPage = "NOT_ON_PAGE"
 	// The search engine cannot provide the field (duckduckgo, brave, mojeek, yahoo, yandex), or the AI provider's web search did not return it (ai_fetch web_search).
-	ReasonNotInSearchResults    = "NOT_IN_SEARCH_RESULTS"
-	ReasonNotInChannel3Response = "NOT_IN_CHANNEL3_RESPONSE"
+	ReasonNotInSearchResults     = "NOT_IN_SEARCH_RESULTS"
+	ReasonNotInChannel3Response  = "NOT_IN_CHANNEL3_RESPONSE"
+	ReasonNotInUnwrangleResponse = "NOT_IN_UNWRANGLE_RESPONSE"
 	// The site config does not extract the field for this site.
 	ReasonNotConfigured = "NOT_CONFIGURED"
 	// The AI crawler returned a value that is not on the page, so it was dropped.
@@ -90,7 +91,7 @@ type Request struct {
 type EngineRequest struct {
 	Request
 	// The engine to use for this request. Defaults to http when omitted.
-	Engine string `json:"engine,omitempty" enums:"http,browser,ai-crawler-avalai,ai-crawler-gapgpt,ai-crawler-cloudflare,duckduckgo,brave,mojeek,yahoo,yandex,channel3" default:"http"`
+	Engine string `json:"engine,omitempty" enums:"http,browser,ai-crawler-avalai,ai-crawler-gapgpt,ai-crawler-cloudflare,duckduckgo,brave,mojeek,yahoo,yandex,channel3,unwrangle" default:"http"`
 } //@name ExtractEngineRequest
 
 // Response is the single object returned for both results.
@@ -158,8 +159,8 @@ func (r Response) MarshalJSON() ([]byte, error) {
 
 // Source says which fetch engine produced the data.
 type Source struct {
-	Engine string `json:"engine" binding:"required" enums:"http,browser,duckduckgo,brave,mojeek,yahoo,yandex,ai-crawler-avalai,ai-crawler-cloudflare,ai-crawler-gapgpt,channel3" example:"duckduckgo"`
-	// False when the extractor does not contact the product's site directly, including Channel3 and search engines.
+	Engine string `json:"engine" binding:"required" enums:"http,browser,duckduckgo,brave,mojeek,yahoo,yandex,ai-crawler-avalai,ai-crawler-cloudflare,ai-crawler-gapgpt,channel3,unwrangle" example:"duckduckgo"`
+	// False when the extractor does not contact the product's site directly, including structured lookup and search engines.
 	SiteContacted bool `json:"site_contacted" binding:"required" example:"false"`
 	// The search query whose results held the product. Search engines only.
 	Query string `json:"query,omitempty" example:"site:fergusonhome.com duravit 030549 0hole"`
@@ -188,21 +189,19 @@ type Tokens struct {
 // UnavailableField is one product field that is not in the response.
 type UnavailableField struct {
 	Field   string `json:"field" binding:"required" enums:"title,image_url,description,price,availability,specs" example:"price"`
-	Reason  string `json:"reason" binding:"required" enums:"NOT_ON_PAGE,NOT_IN_SEARCH_RESULTS,NOT_CONFIGURED,AI_NOT_GROUNDED,NOT_IN_CHANNEL3_RESPONSE" example:"NOT_IN_SEARCH_RESULTS"`
+	Reason  string `json:"reason" binding:"required" enums:"NOT_ON_PAGE,NOT_IN_SEARCH_RESULTS,NOT_CONFIGURED,AI_NOT_GROUNDED,NOT_IN_CHANNEL3_RESPONSE,NOT_IN_UNWRANGLE_RESPONSE" example:"NOT_IN_SEARCH_RESULTS"`
 	Message string `json:"message" binding:"required" example:"Search results do not include prices."`
 } //@name UnavailableField
 
 // Product is the extracted product.
 type Product struct {
 	Title string `json:"title" example:"Example product"`
-	// Canonical URL when it is on the site's domains, otherwise the final URL.
+	// Canonical or final merchant URL for page fetches. Structured lookup engines preserve the requested product URL.
 	URL         string  `json:"url" binding:"required" format:"uri" example:"https://badomjip.com/product/example/"`
 	ImageURL    *string `json:"image_url" format:"uri" extensions:"x-nullable" example:"https://badomjip.com/wp-content/uploads/example.jpg"`
 	Description *string `json:"description" extensions:"x-nullable" example:"First paragraph.\nSecond paragraph."`
 	Price       Price   `json:"price"`
-	// Name/value pairs from the page's specifications, in page order. Only
-	// set when the site config defines pages.product.specs and the page has
-	// at least one pair.
+	// Name/value pairs from the page or structured provider response.
 	Specs []Spec `json:"specs,omitempty"`
 	// Short feature or highlight bullet points, in page order. Set by the AI crawler, or by a site config that defines pages.product.features.
 	Features []string `json:"features,omitempty" example:"Solid oak,Hand finished"`

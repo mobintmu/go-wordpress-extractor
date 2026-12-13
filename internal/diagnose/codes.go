@@ -63,6 +63,16 @@ const (
 	InternalError        = "INTERNAL_ERROR"
 	EngineUnavailable    = "ENGINE_UNAVAILABLE"
 
+	// Unwrangle product detail lookup.
+	UnwrangleUnsupportedSite = "UNWRANGLE_UNSUPPORTED_SITE"
+	UnwrangleRequestRejected = "UNWRANGLE_REQUEST_REJECTED"
+	UnwrangleAuthFailed      = "UNWRANGLE_AUTH_FAILED"
+	UnwrangleQuotaExceeded   = "UNWRANGLE_QUOTA_EXCEEDED"
+	UnwrangleAccessDenied    = "UNWRANGLE_ACCESS_DENIED"
+	UnwrangleRateLimited     = "UNWRANGLE_RATE_LIMITED"
+	UnwrangleNoResult        = "UNWRANGLE_NO_RESULT"
+	UnwrangleProviderError   = "UNWRANGLE_PROVIDER_ERROR"
+
 	// Channel3 URL lookup.
 	Channel3AuthFailed    = "CHANNEL3_AUTH_FAILED"
 	Channel3QuotaExceeded = "CHANNEL3_QUOTA_EXCEEDED"
@@ -126,6 +136,14 @@ var codes = map[string]codeInfo{
 	RequiredFieldMissing:     {StageValidate, OwnerSiteConfig, false, "A required field was not found.", "Update the field's selector in the site config."},
 	PriceParseFailed:         {StageNormalize, OwnerSiteConfig, false, "Price text was found but could not be parsed.", "Update the price selectors or locale words in the site config."},
 	EngineUnavailable:        {StageFetch, OwnerService, true, "The fetch engine the site config selects is not available on this instance.", "Enable the engine on this instance (APP_BROWSER_ENABLED=true for \"browser\", APP_DUCKDUCKGO_ENABLED=true for \"duckduckgo\", APP_BRAVE_ENABLED=true with APP_BRAVE_API_KEY for \"brave\", APP_MOJEEK_ENABLED, APP_YAHOO_ENABLED or APP_YANDEX_ENABLED=true for \"mojeek\", \"yahoo\" or \"yandex\"), or retry on an instance that has it."},
+	UnwrangleUnsupportedSite: {StageConfig, OwnerClient, false, "Unwrangle does not support the requested site.", "Select another engine or use a supported product URL."},
+	UnwrangleRequestRejected: {StageFetch, OwnerClient, false, "Unwrangle rejected the request.", "Check that the URL is a supported product listing."},
+	UnwrangleAuthFailed:      {StageFetch, OwnerService, false, "Unwrangle refused the API key.", "Check APP_UNWRANGLE_API_KEY or APP_UNWRANGLE_API_KEY_FILE."},
+	UnwrangleQuotaExceeded:   {StageFetch, OwnerService, false, "The Unwrangle account has insufficient credits.", "Check the Unwrangle account."},
+	UnwrangleAccessDenied:    {StageFetch, OwnerService, false, "Unwrangle denied access.", "Check the API key and account credits."},
+	UnwrangleRateLimited:     {StageFetch, OwnerService, true, "Unwrangle rate-limited the lookup.", "Check Retry-After in the failure evidence."},
+	UnwrangleNoResult:        {StageFetch, OwnerSourceSite, false, "Unwrangle did not find the requested product.", "Check the merchant product URL."},
+	UnwrangleProviderError:   {StageFetch, OwnerService, true, "The Unwrangle lookup failed.", "Retry later or check Unwrangle service status."},
 	Channel3AuthFailed:       {StageFetch, OwnerService, false, "Channel3 refused the API key.", "Check APP_CHANNEL3_API_KEY or APP_CHANNEL3_API_KEY_FILE."},
 	Channel3QuotaExceeded:    {StageFetch, OwnerService, false, "Channel3 has no quota or credit available.", "Check the Channel3 account."},
 	Channel3NoResult:         {StageFetch, OwnerSourceSite, false, "Channel3 did not find the requested product.", "Check that the product URL is correct and available to Channel3."},
@@ -157,6 +175,8 @@ type Failure struct {
 	// UNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,
 	// REQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,
 	// CHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,
+	// UNWRANGLE_UNSUPPORTED_SITE, UNWRANGLE_REQUEST_REJECTED, UNWRANGLE_AUTH_FAILED, UNWRANGLE_QUOTA_EXCEEDED,
+	// UNWRANGLE_ACCESS_DENIED, UNWRANGLE_RATE_LIMITED, UNWRANGLE_NO_RESULT, UNWRANGLE_PROVIDER_ERROR,
 	// SEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,
 	// AI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.
 	Code            string `json:"code" binding:"required" example:"SELECTOR_NOT_FOUND"`

@@ -17,7 +17,7 @@ import (
 
 func TestSwaggerEngineExamples(t *testing.T) {
 	const path = "/api/v1/extract/engine"
-	names := []string{siteconfig.EngineHTTP, siteconfig.EngineBrowser, siteconfig.EngineChannel3}
+	names := []string{siteconfig.EngineHTTP, siteconfig.EngineBrowser, siteconfig.EngineChannel3, siteconfig.EngineUnwrangle}
 	names = append(names, siteconfig.AIEngines...)
 	names = append(names, siteconfig.SearchEngines...)
 	engines := make([]fetch.Engine, 0, len(names))
@@ -96,7 +96,7 @@ func TestSwaggerEngineExamples(t *testing.T) {
 				"source.engine": name, "product.title": "Example from " + name,
 				"url": target, "product.url": target, "request_id": requestID,
 			})
-			contacted := !siteconfig.IsSearchEngine(name) && name != siteconfig.EngineChannel3
+			contacted := !siteconfig.IsSearchEngine(name) && name != siteconfig.EngineChannel3 && name != siteconfig.EngineUnwrangle
 			if result.At("source.site_contacted") != contacted {
 				t.Errorf("source.site_contacted should be %t: %s", contacted, result)
 			}
@@ -118,6 +118,8 @@ func (e exampleEngine) Fetch(_ context.Context, _ *siteconfig.Site, target *url.
 	switch {
 	case siteconfig.IsSearchEngine(name):
 		page.Search = &fetch.SearchPage{Engine: name, Result: &search.Result{Title: title, URL: target.String(), Rank: 1}}
+	case name == siteconfig.EngineUnwrangle:
+		page.Unwrangle = &fetch.UnwrangleProduct{Name: title}
 	case name == siteconfig.EngineChannel3:
 		page.Channel3 = &fetch.Channel3Product{Title: title}
 	default:

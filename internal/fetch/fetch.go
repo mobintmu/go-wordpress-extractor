@@ -47,6 +47,8 @@ type Options struct {
 	SearchEndpoints map[string]string
 	// Channel3Endpoint overrides the fixed lookup URL in tests.
 	Channel3Endpoint string
+	// UnwrangleEndpoint overrides the fixed provider endpoint in tests.
+	UnwrangleEndpoint string
 }
 
 // DefaultOptions returns production settings.
@@ -81,6 +83,8 @@ type Page struct {
 	AI *AIPage
 	// Channel3 holds the structured result of a successful URL lookup.
 	Channel3 *Channel3Product
+	// Unwrangle holds the retailer product detail returned by the provider.
+	Unwrangle *UnwrangleProduct
 }
 
 // ContentType returns the response Content-Type header.

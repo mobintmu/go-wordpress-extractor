@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -252,8 +253,8 @@ func validateSearch(s *Site, add func(string, ...any)) {
 	}
 	seen := map[string]bool{s.Fetch.Engine: true}
 	for i, e := range s.Fetch.AlternateEngines {
-		if !IsSearchEngine(e) {
-			add("fetch.alternate_engines[%d] %q must be a search engine (%s)", i, e, SearchEngineList())
+		if !IsSearchEngine(e) && e != EngineUnwrangle {
+			add("fetch.alternate_engines[%d] %q must be a search engine (%s) or %q", i, e, SearchEngineList(), EngineUnwrangle)
 		}
 		if seen[e] {
 			add("fetch.alternate_engines[%d] %q is listed twice or repeats fetch.engine", i, e)
@@ -367,14 +368,22 @@ func Validate(s *Site) error {
 	switch s.Fetch.Engine {
 	case "":
 		s.Fetch.Engine = EngineHTTP
-	case EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3:
+	case EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3, EngineUnwrangle:
 	default:
 		if !IsAIEngine(s.Fetch.Engine) && !IsSearchEngine(s.Fetch.Engine) {
-			add("fetch.engine %q must be %q, %q, %q, %q, an AI engine (%s) or a search engine (%s)", s.Fetch.Engine, EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3, strings.Join(AIEngines, ", "), SearchEngineList())
+			add("fetch.engine %q must be %q, %q, %q, %q, %q, an AI engine (%s) or a search engine (%s)", s.Fetch.Engine, EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3, EngineUnwrangle, strings.Join(AIEngines, ", "), SearchEngineList())
 		}
 	}
 	ai := s.IsAI()
-	needsSelectors := !ai && s.Fetch.Engine != EngineChannel3
+	structured := s.Fetch.Engine == EngineChannel3 || s.Fetch.Engine == EngineUnwrangle
+	needsSelectors := !ai && !structured
+	if s.Fetch.Engine == EngineUnwrangle || slices.Contains(s.Fetch.AlternateEngines, EngineUnwrangle) {
+		for _, host := range s.Domains {
+			if UnwranglePlatform(host) == "" {
+				add("unwrangle does not support hostname %q", host)
+			}
+		}
+	}
 	for _, engine := range s.Fetch.ProductEngines {
 		if engine == EngineHTTP || engine == EngineBrowser {
 			needsSelectors = true
@@ -435,8 +444,8 @@ func Validate(s *Site) error {
 	switch s.Locale.PriceUnit {
 	case UnitToman, UnitRial, UnitUSD, UnitEUR:
 	case UnitAuto:
-		if (!ai && s.Fetch.Engine != EngineChannel3) || needsSelectors {
-			add("locale.price_unit %q requires %q, %q or an AI engine (%s) without HTTP or browser overrides", UnitAuto, EngineDefault, EngineChannel3, strings.Join(AIEngines, ", "))
+		if (!ai && !structured) || needsSelectors {
+			add("locale.price_unit %q requires %q, %q, %q or an AI engine (%s) without HTTP or browser overrides", UnitAuto, EngineDefault, EngineChannel3, EngineUnwrangle, strings.Join(AIEngines, ", "))
 		}
 	default:
 		add("locale.price_unit must be %q, %q, %q, or %q", UnitToman, UnitRial, UnitUSD, UnitEUR)
@@ -468,7 +477,7 @@ func Validate(s *Site) error {
 			add("%s: invalid selector %q: %v", name, sel, err)
 		}
 	}
-	// The AI engine reads the page with an LLM, so it needs no selectors.
+	// AI and structured lookup engines can build a product without selectors.
 	checkSelector("pages.product.root", p.Root, needsSelectors)
 	checkSelector("pages.product.price_area", p.PriceArea, false)
 	checkSelector("pages.product.availability.out_of_stock", p.Availability.OutOfStock, false)
@@ -559,12 +568,16 @@ func validateProductEngines(s *Site, add func(string, ...any)) {
 			continue
 		}
 		switch engine {
-		case EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3:
+		case EngineHTTP, EngineBrowser, EngineDefault, EngineChannel3, EngineUnwrangle:
 		default:
 			if !IsAIEngine(engine) && !IsSearchEngine(engine) {
 				add("fetch.product_engines[%q]: unknown fetch engine %q", raw, engine)
 				continue
 			}
+		}
+		if engine == EngineUnwrangle && UnwranglePlatform(target.Hostname()) == "" {
+			add("fetch.product_engines[%q]: unwrangle does not support hostname %q", raw, target.Hostname())
+			continue
 		}
 		key := target.String()
 		if _, exists := normalized[key]; exists {

@@ -311,7 +311,13 @@ func (c CLI) live(dir, rawURL, htmlPath string) (*extract.Response, *fetch.Page,
 		if err != nil {
 			return nil, nil, err
 		}
-		engines := []fetch.Engine{fetch.New(opts, lim, zap.NewNop()), browser, fetch.NewChannel3Fetcher(opts, channel3, nil)}
+		unwrangle, err := config.UnwrangleFromEnv()
+		if err != nil {
+			return nil, nil, err
+		}
+		engines := []fetch.Engine{fetch.New(opts, lim, zap.NewNop()), browser, fetch.NewChannel3Fetcher(opts, channel3, nil),
+			fetch.NewUnwrangleFetcher(opts, unwrangle, nil),
+		}
 		engines = append(engines, fetch.NewSearchEngines(opts, fetch.SearchSettings(st), zap.NewNop())...)
 		f = fetch.NewRouter(engines...)
 	}

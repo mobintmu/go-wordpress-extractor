@@ -432,5 +432,6 @@ var engineExamples = []struct {
 	{siteconfig.EngineMojeek, "fergusonhome", "`APP_MOJEEK_ENABLED`"},
 	{siteconfig.EngineYahoo, "fergusonhome", "`APP_YAHOO_ENABLED`"},
 	{siteconfig.EngineYandex, "fergusonhome", "`APP_YANDEX_ENABLED`"},
+	{siteconfig.EngineUnwrangle, "fergusonhome", "`APP_UNWRANGLE_ENABLED` and an Unwrangle API key"},
 	{siteconfig.EngineChannel3, "westelm", "`APP_CHANNEL3_ENABLED` and a Channel3 API key"},
 }

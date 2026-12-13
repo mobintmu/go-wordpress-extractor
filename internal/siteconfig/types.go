@@ -361,7 +361,7 @@ func (s *Site) LimitKey() string {
 // A search engine, or an AI engine with ai_fetch "web_search", never
 // contacts the site, so there is no page to save as a fixture.
 func (s *Site) NeedsFixture() bool {
-	if IsSearchEngine(s.Fetch.Engine) || s.Fetch.Engine == EngineChannel3 {
+	if IsSearchEngine(s.Fetch.Engine) || s.Fetch.Engine == EngineChannel3 || s.Fetch.Engine == EngineUnwrangle {
 		return false
 	}
 	return !(s.IsAI() && s.Fetch.AIFetch == AIFetchWebSearch)

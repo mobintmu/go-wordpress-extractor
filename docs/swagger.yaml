@@ -151,6 +151,10 @@ definitions:
         items:
           $ref: '#/definitions/SelectorTraceStep'
         type: array
+      unwrangle:
+        allOf:
+        - $ref: '#/definitions/Channel3Evidence'
+        description: Upstream request status, attempts and retry delay for Unwrangle.
     type: object
   ExtractEngineRequest:
     properties:
@@ -169,6 +173,7 @@ definitions:
         - yahoo
         - yandex
         - channel3
+        - unwrangle
         type: string
       request_id:
         description: Echoed in the response and logs. Generated if missing.
@@ -194,6 +199,8 @@ definitions:
           UNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,
           REQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,
           CHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,
+          UNWRANGLE_UNSUPPORTED_SITE, UNWRANGLE_REQUEST_REJECTED, UNWRANGLE_AUTH_FAILED, UNWRANGLE_QUOTA_EXCEEDED,
+          UNWRANGLE_ACCESS_DENIED, UNWRANGLE_RATE_LIMITED, UNWRANGLE_NO_RESULT, UNWRANGLE_PROVIDER_ERROR,
           SEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,
           AI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.
         example: SELECTOR_NOT_FOUND
@@ -685,10 +692,7 @@ definitions:
       price:
         $ref: '#/definitions/Price'
       specs:
-        description: |-
-          Name/value pairs from the page's specifications, in page order. Only
-          set when the site config defines pages.product.specs and the page has
-          at least one pair.
+        description: Name/value pairs from the page or structured provider response.
         items:
           $ref: '#/definitions/Spec'
         type: array
@@ -696,8 +700,8 @@ definitions:
         example: Example product
         type: string
       url:
-        description: Canonical URL when it is on the site's domains, otherwise the
-          final URL.
+        description: Canonical or final merchant URL for page fetches. Structured
+          lookup engines preserve the requested product URL.
         example: https://badomjip.com/product/example/
         format: uri
         type: string
@@ -867,6 +871,7 @@ definitions:
         - ai-crawler-cloudflare
         - ai-crawler-gapgpt
         - channel3
+        - unwrangle
         example: duckduckgo
         type: string
       fetched_with:
@@ -900,7 +905,7 @@ definitions:
         type: integer
       site_contacted:
         description: False when the extractor does not contact the product's site
-          directly, including Channel3 and search engines.
+          directly, including structured lookup and search engines.
         example: false
         type: boolean
       sources:
@@ -971,6 +976,7 @@ definitions:
         - NOT_CONFIGURED
         - AI_NOT_GROUNDED
         - NOT_IN_CHANNEL3_RESPONSE
+        - NOT_IN_UNWRANGLE_RESPONSE
         example: NOT_IN_SEARCH_RESULTS
         type: string
     required:
@@ -1099,6 +1105,7 @@ paths:
         | `mojeek` | Search results page | No | Partial | No | About 1 s | `APP_MOJEEK_ENABLED` |
         | `yahoo` | Search results page (Bing index) | No | Partial | No | About 1 s | `APP_YAHOO_ENABLED` |
         | `yandex` | Search results page | No | Partial | No | About 1 s | `APP_YANDEX_ENABLED` |
+        | `unwrangle` | Ferguson Home product detail API | Via Unwrangle | Structured product fields | Unwrangle key | Subject to lookup timeout | `APP_UNWRANGLE_ENABLED` + key |
         | `channel3` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | `APP_CHANNEL3_ENABLED` + key |
 
         The key column refers to provider credentials. Every request to this endpoint requires the extractor's `X-API-Key`.

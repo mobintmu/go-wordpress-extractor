@@ -3,7 +3,7 @@
 This page is the reference for how the product extractor decides **which rule** serves a URL and **which engine** fetches it, with every setting each engine reads. The engine reference describes the current code. The dated table in section 4 is a site configuration snapshot.
 
 - A **rule** says how to read one host: a site config in `configs/sites/`, a learned config in `configs/learned/`, or the built-in default rule.
-- An **engine** gets the product data for a rule: it fetches the page (`http`, `browser`), asks a search engine (`duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`), looks up a product in Channel3 (`channel3`), or asks an LLM (`ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`). A site config can also set `fetch.engine` to `default`, which follows `APP_DEFAULT_ENGINE` (one of the configured AI engines).
+- An **engine** gets the product data for a rule: it fetches the page (`http`, `browser`), asks a search engine (`duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`), calls a structured product API (`channel3`, `unwrangle`), or asks an LLM (`ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`). A site config can also set `fetch.engine` to `default`, which follows `APP_DEFAULT_ENGINE` (one of the configured AI engines).
 
 Settings come from two places:
 
@@ -29,12 +29,13 @@ History: `mojeek`, `yahoo` and `yandex` were added on 2026-11-14 ([METAWEBSEARCH
 | `yahoo` | Search results page (Bing index) | **No** | Partial | No | About 1 s | `APP_YAHOO_ENABLED` |
 | `yandex` | Search results page | **No** | Partial | No | About 1 s | `APP_YANDEX_ENABLED` |
 | `channel3` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | `APP_CHANNEL3_ENABLED` + key |
+| `unwrangle` | Ferguson Home product-detail API | Via Unwrangle | Structured product fields and variant-specific offers | Unwrangle key | Subject to lookup timeout | `APP_UNWRANGLE_ENABLED` + key |
 
 The engines use four approaches.
 
 - **Page fetch engines** (`http`, `browser`) download the page and run the site config's CSS selectors on it. They can return every field, but each site needs selectors.
 - **Search engines** never send a request to the shop. They look the product URL up and build the product from the matching result: title, URL and snippet only. The response is `"completeness": "partial"`, and price, image and specs are listed in `unavailable_fields` with reason `NOT_IN_SEARCH_RESULTS`.
-- **Channel3** sends the URL to a structured product lookup API. Available fields are mapped into the standard extraction response.
+- **Structured product engines** send the URL to a provider and map the returned product fields into the standard extraction response.
 - **AI engines** need no selectors. They fetch the page, clean it and ask an LLM for the product as JSON. Every value must appear on the page, or it is dropped (`AI_NOT_GROUNDED`). With `ai_fetch: "web_search"` the site is never contacted: the provider's search model looks the product up instead, and the values are unverified (`AI_UNVERIFIED`).
 
 ---
@@ -130,10 +131,10 @@ Each key applies to some engines only. A key that does not apply to the selected
 
 | Key | Default | Applies to | Meaning |
 |---|---|---|---|
-| `engine` | `http` | All | `http`, `browser`, `duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`, `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`, `channel3`, or `default` (follows `APP_DEFAULT_ENGINE`) |
+| `engine` | `http` | All | `http`, `browser`, `duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex`, `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt`, `channel3`, `unwrangle`, or `default` (follows `APP_DEFAULT_ENGINE`) |
 | `product_engines` | — | All | Map of exact normalized product URLs to engines. An entry selects a single engine and keeps the URL query string |
 | `channel3_realtime_fetch` | `false` | Channel3 | Allow Channel3 to fetch stale or uncatalogued URLs for this site |
-| `alternate_engines` | — | Search engines only | Other search engines used when the site engine is disabled and the URL has no explicit engine override |
+| `alternate_engines` | — | Search engines only | Other search engines or `unwrangle` for supported hosts, used when the site engine is disabled and the URL has no explicit engine override |
 | `search` | see 3.5 | Search engines only | `region`, `queries`, `title_strip`, `ignore_params` |
 | `ai_fetch` | `http` | AI engines only | How the AI engine gets the page: `http`, `browser` or `web_search` (section 3.7) |
 | `user_agent` | `ProductExtractor/1.0` | `http`, `browser`, AI engines when they fetch | The User-Agent sent to the shop |
@@ -534,6 +535,14 @@ Channel3 sends one `POST /v1/lookup` to `api.trychannel3.com` with the requested
 
 A product object returns a success even when empty. The extractor uses `NOT_IN_CHANNEL3_RESPONSE` for missing tracked fields. On failure it returns `status: "failed"` with the Channel3 code and `evidence.channel3`. A disabled selection returns `ENGINE_UNAVAILABLE`. Prometheus reports lookup duration and count by upstream status and code. [Request, response and failure examples](CHANNEL3_ENGINE_PROPOSAL.md)
 
+### 3.9 `unwrangle`
+
+Unwrangle supports product URLs on `fergusonhome.com` and `www.fergusonhome.com`. It calls the provider's `fergusonhome_detail` platform and forwards `uid` when present. The requested finish supplies variant-specific price, stock and images.
+
+Set `APP_UNWRANGLE_ENABLED=true` and provide `APP_UNWRANGLE_API_KEY` or `APP_UNWRANGLE_API_KEY_FILE`. The provider timeout defaults to 25 seconds and is bounded by the site's fetch timeout and the remaining request deadline. Select the engine with `fetch.product_engines`, `fetch.engine`, or `engine: "unwrangle"` on `POST /api/v1/extract/engine`. An explicit selection requires a supported hostname and an enabled site config with a matching product path.
+
+Responses use `source.engine: "unwrangle"` and `source.site_contacted: false`. Missing fields are reported with `NOT_IN_UNWRANGLE_RESPONSE`. Upstream failures include HTTP status, attempt count and any valid retry delay in `evidence.unwrangle`. Prometheus exposes lookup duration and count through `extract_unwrangle_lookup_duration_seconds` with platform, upstream status and code labels. [Configuration, examples and verification](UNWRANGLE_ENGINE_PROPOSAL.md)
+
 ## 4. Engine per site (`configs/sites/`, 2026-11-22)
 
 | Site | `fetch.engine` | Details |
@@ -573,6 +582,7 @@ Every engine except `http` is off by default on an instance. To turn one on:
 | `browser` | `sudo ./deploy.sh browser enable` |
 | A search engine | `sudo ./deploy.sh search enable <engine>` |
 | `channel3` | `sudo ./deploy.sh channel3 enable`, then `sudo ./deploy.sh restart` |
+| `unwrangle` | Set `APP_UNWRANGLE_ENABLED=true` and configure an Unwrangle key, then restart |
 | An AI engine | `sudo ./deploy.sh ai enable avalai\|cloudflare\|gapgpt` |
 | Default engine | `sudo ./deploy.sh default-engine` |
 
@@ -589,6 +599,7 @@ Locally, use `./menu.sh` items 7 and 9 for AI engines and item 10 for Channel3.
 | `http` and selectors per site | One e2e test per site in [test/e2e/](../test/e2e/), against saved pages in `testdata/sites/` |
 | `browser` | [test/e2e/browser_engine_test.go](../test/e2e/browser_engine_test.go) |
 | `channel3` | [Mock E2E](../test/e2e/channel3_mock_test.go) and [opt-in live E2E](../test/e2e/channel3_live_test.go) |
+| `unwrangle` | [Mock E2E](../test/e2e/unwrangle_mock_test.go) and [opt-in live E2E](../test/e2e/unwrangle_live_test.go) |
 | Search engines | [internal/fetch/search/](../internal/fetch/search/), [test/e2e/scraped_search_test.go](../test/e2e/scraped_search_test.go), [test/e2e/fergusonhome_search_test.go](../test/e2e/fergusonhome_search_test.go) (real answers replayed) |
 | `ai-crawler-avalai`, default rule, learning | [test/e2e/aicrawler_test.go](../test/e2e/aicrawler_test.go), against a fake OpenAI-compatible server |
 | `ai_fetch: "web_search"` | [test/e2e/aicrawler_websearch_test.go](../test/e2e/aicrawler_websearch_test.go): the shop is never contacted, sources must be on the site, no search model gives `ENGINE_UNAVAILABLE` |

@@ -118,6 +118,7 @@ func (h *Handler) Handle(c *gin.Context) {
 //	@Description	| `mojeek` | Search results page | No | Partial | No | About 1 s | `APP_MOJEEK_ENABLED` |
 //	@Description	| `yahoo` | Search results page (Bing index) | No | Partial | No | About 1 s | `APP_YAHOO_ENABLED` |
 //	@Description	| `yandex` | Search results page | No | Partial | No | About 1 s | `APP_YANDEX_ENABLED` |
+//	@Description	| `unwrangle` | Ferguson Home product detail API | Via Unwrangle | Structured product fields | Unwrangle key | Subject to lookup timeout | `APP_UNWRANGLE_ENABLED` + key |
 //	@Description	| `channel3` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | `APP_CHANNEL3_ENABLED` + key |
 //	@Description
 //	@Description	The key column refers to provider credentials. Every request to this endpoint requires the extractor's `X-API-Key`.
@@ -178,7 +179,7 @@ func (h *Handler) handle(c *gin.Context, selectEngine bool) {
 		switch req.Engine {
 		case "":
 			req.Engine = siteconfig.EngineHTTP
-		case siteconfig.EngineHTTP, siteconfig.EngineBrowser, siteconfig.EngineChannel3:
+		case siteconfig.EngineHTTP, siteconfig.EngineBrowser, siteconfig.EngineChannel3, siteconfig.EngineUnwrangle:
 		default:
 			if !siteconfig.IsAIEngine(req.Engine) && !siteconfig.IsSearchEngine(req.Engine) {
 				h.reject(c, log, http.StatusBadRequest, CodeInvalidRequest, "The engine field must name a supported extraction engine.", "invalid_request")

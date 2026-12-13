@@ -29,6 +29,8 @@ type Evidence struct {
 	FieldSamples map[string]string `json:"field_samples,omitempty"`
 	// Upstream request details for Channel3, separate from merchant page evidence.
 	Channel3 *Channel3Evidence `json:"channel3,omitempty"`
+	// Upstream request status, attempts and retry delay for Unwrangle.
+	Unwrangle *Channel3Evidence `json:"unwrangle,omitempty"`
 	// What a search engine searched for. Set only for the search engines (duckduckgo, brave, mojeek, yahoo, yandex).
 	Search *SearchEvidence `json:"search,omitempty"`
 	// What the AI crawler sent to and got back from the LLM. Set only for the AI engines (AvalAI, Cloudflare or GapGPT). Never holds the API key, the token or the prompt.

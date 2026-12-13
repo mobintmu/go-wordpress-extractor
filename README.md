@@ -21,6 +21,8 @@ GET  /swagger/index.html   operator credentials (HTTP Basic); off unless configu
 
 The `channel3` engine looks up a configured product URL through Channel3 and returns the product fields available from the provider. Select it for an individual URL in `configs/sites/`. [Channel3 setup and API examples](md/CHANNEL3_ENGINE_PROPOSAL.md)
 
+The `unwrangle` engine retrieves structured product details for Ferguson Home. Enable it with `APP_UNWRANGLE_ENABLED=true` and an Unwrangle key, then select it explicitly or configure a product URL override. [Unwrangle setup, examples and test results](md/UNWRANGLE_ENGINE_PROPOSAL.md)
+
 ## Documentation
 
 | File | What it covers |
@@ -40,6 +42,7 @@ The `channel3` engine looks up a configured product URL through Channel3 and ret
 | <img src="md/fetch-engine-strategy.svg" alt="Fetch engine selection diagram" width="440"> | How the router selects a product override or the site engine. |
 | [real-chrome-playwright.md](md/real-chrome-playwright.md) | Read the original proposal for rendering JavaScript pages with Playwright and Chrome. |
 | [CHANNEL3_ENGINE_PROPOSAL.md](md/CHANNEL3_ENGINE_PROPOSAL.md) | Configure Channel3, select a product URL, and run mock or live E2E tests. |
+| [UNWRANGLE_ENGINE_PROPOSAL.md](md/UNWRANGLE_ENGINE_PROPOSAL.md) | Configure Unwrangle for Ferguson Home and run mock or live E2E tests. |
 | [SEARCH_ENGINE_PROPOSAL.md](md/SEARCH_ENGINE_PROPOSAL.md) | Read the design for DuckDuckGo and Brave search engines and per-site engine selection. |
 | [METAWEBSEARCH_ENGINE_PROPOSAL.md](md/METAWEBSEARCH_ENGINE_PROPOSAL.md) | Read the design for Mojeek, Yahoo, and Yandex search engines using `metawebsearch`. |
 | [AI_CRAWLER_GAPGPT.md](md/AI_CRAWLER_GAPGPT.md) | Configure GapGPT credentials, select the engine and test its API connection. |
@@ -220,6 +223,7 @@ This service downloads product pages from shop websites. Search engines send que
 | `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt` | Yes, with plain HTTP requests (Chrome for JavaScript pages when the browser engine is on) | Always follows `robots.txt` for hosts without a config. Sends the cleaned page to the AI provider (AvalAI, Cloudflare AI Gateway or GapGPT). The one named by `APP_DEFAULT_ENGINE` serves any host without a rule |
 | `default` (in a site config) | Follows `APP_DEFAULT_ENGINE` | The site uses the same AI engine as the built-in rule for hosts without a config (`ai-crawler-avalai`, `ai-crawler-cloudflare` or `ai-crawler-gapgpt`). With `APP_DEFAULT_ENGINE=none` (or the AI crawler off) a request for the site fails with `ENGINE_UNAVAILABLE` |
 | `channel3` | Channel3 can contact the site when real-time lookup is enabled | The extractor sends one product URL to Channel3 and maps the structured response |
+| `unwrangle` | Via Unwrangle | Ferguson Home product details from the retailer-specific API |
 | `duckduckgo`, `brave`, `mojeek`, `yahoo`, `yandex` | No | Sends search queries to the provider only, and builds the product from the search result. The queries carry the honest `APP_SEARCH_USER_AGENT`; the service never pretends to be a browser and never retries a block |
 
 **No affiliation.** DuckDuckGo, Brave, Mojeek, Yahoo, Yandex, and the shop names used in `configs/sites/` are trademarks of their owners. This project is not affiliated with or endorsed by any of them.
@@ -466,6 +470,10 @@ func pick(nodes []Node, site string) *Node {
 | `APP_CHANNEL3_API_KEY_FILE` | none | File containing only the Channel3 key, such as `/app/secrets/channel3_api_key` in Compose |
 | `APP_CHANNEL3_TIMEOUT` | `20s` | Lookup timeout, bounded by the site fetch timeout and the remaining request deadline |
 | `APP_CHANNEL3_MIN_INTERVAL_MS` | `250` | Minimum gap between lookup starts across sites in one process. Accepts 0–60000 |
+| `APP_UNWRANGLE_ENABLED` | `false` | Enable the Unwrangle engine. Startup requires a key when enabled |
+| `APP_UNWRANGLE_API_KEY` | none | Unwrangle provider key. Takes precedence over the key file |
+| `APP_UNWRANGLE_API_KEY_FILE` | none | Path to a file containing the provider key, such as `/app/secrets/unwrangle_api_key` in Compose |
+| `APP_UNWRANGLE_TIMEOUT` | `25s` | Lookup timeout, bounded by the site timeout and the remaining request deadline |
 | `APP_DEFAULT_ENGINE` | `ai-crawler-avalai` with the AI crawler on, `none` with it off | Engine for any host with no site config and no active learned config: `ai-crawler-avalai`, `ai-crawler-cloudflare`, `ai-crawler-gapgpt` or `none` (`SITE_NOT_CONFIGURED`). A site config can set `fetch.engine: default` to follow the same engine. The app does not start if it names an engine that is not configured, or an engine that needs selectors (`http`, `browser`, search). It replaced `APP_AI_CRAWLER_DEFAULT_RULE` (`true` → `ai-crawler-avalai`, `false` → `none`); the app does not start while that is still set |
 | `APP_AI_CRAWLER_ENABLED` | `false` | Turn the AI engines on. Each engine is on when its own settings are complete: AvalAI needs a key, Cloudflare an account id and a token. With it on and no engine configured, the app does not start |
 | `APP_AI_CRAWLER_BASE_URL` | `https://api.avalai.ir/v1` | AvalAI: OpenAI-compatible API base. Must be `https` (plain `http` only for localhost) |
@@ -514,6 +522,7 @@ The router checks `fetch.product_engines` for an exact product URL, then uses `f
 | `http` (default) | `fetch.Fetcher`: Colly over Go's HTTP client | Server-rendered pages. Fast (under 1 s), small memory |
 | `browser` | `fetch.BrowserFetcher`: Playwright drives Chrome | Pages rendered by JavaScript (`JS_RENDERED_PAGE`). 3-10 s per page |
 | `channel3` | `fetch.Channel3Fetcher` calls the Channel3 URL lookup API | Structured product data with optional fields |
+| `unwrangle` | `fetch.UnwrangleFetcher` calls the Ferguson Home product-detail API | Structured product fields and variant-specific offers |
 | `duckduckgo` | `fetch.SearchFetcher` with DuckDuckGo's HTML results page | Sites behind bot protection that should not be fetched at all. Never contacts the site. About 1-3 s |
 | `brave` | `fetch.SearchFetcher` with the Brave Search API | The same, through a paid, licensed API with your own key |
 | `ai-crawler-avalai` | `fetch.AIEngine`: fetches with `http` (or `browser`), then an LLM on AvalAI reads the page | Hosts without a site config (default rule), or sites whose layout changes often. 3-15 s, costs tokens |
@@ -764,6 +773,7 @@ echo 'choose-a-long-password' | APP_API_KEY_PEPPER=$(grep '^APP_API_KEY_PEPPER='
 
 ```bash
 go test ./...                       # unit, fixture, contract, and end-to-end tests
+go test ./test/e2e -count=1         # end-to-end without cached results
 go test -race ./test/e2e/           # end-to-end only
 go test -coverpkg=./internal/... -coverprofile=coverage.out ./... && go tool cover -func=coverage.out
 ```
@@ -777,6 +787,21 @@ CHANNEL3_LIVE_TEST=1 go test ./test/e2e -run '^TestChannel3Live$' -count=1 -v
 ```
 
 The live suite makes one real-time lookup for Ferguson Home and one catalog-only lookup for West Elm.
+
+The [Unwrangle mock tests](test/e2e/unwrangle_mock_test.go) cover Duravit, site-wide routing and disabled-engine behavior. The [live Ferguson Home test](test/e2e/unwrangle_live_test.go) reads `UNWRANGLE_API_KEY` or `APP_UNWRANGLE_API_KEY` from the environment, with `APP_UNWRANGLE_API_KEY` in the repository's `.env` as a fallback.
+
+```bash
+go test ./test/e2e -run '^TestUnwrangle(MockDuravit|SiteWideRouting)$' -count=1
+UNWRANGLE_LIVE_TEST=1 go test ./test/e2e -run '^TestUnwrangleLiveFergusonHome$' -count=1 -v
+```
+
+Browser E2E tests require the Playwright driver version pinned by the Go dependency and either Playwright Chromium or installed Google Chrome. To use Chrome with a driver installed in a separate directory, set `PLAYWRIGHT_DRIVER_PATH` to that directory.
+
+```bash
+APP_BROWSER_CHANNEL=chrome go test ./test/e2e -count=1
+```
+
+On 2026-12-14, the E2E suite passed 833 tests and subtests with Google Chrome and Playwright driver 1.64.1. The GapGPT, Channel3 and Unwrangle live tests skipped because their opt-in flags were unset. A separate opt-in Unwrangle run reached the provider and received HTTP 403. [Unwrangle test details](md/UNWRANGLE_ENGINE_PROPOSAL.md#verification)
 
 ## Docker
 

@@ -22,7 +22,8 @@ type Metrics struct {
 	active    func() int
 	started   time.Time
 	ai        aiState
-	channel3  map[channel3Outcome]*histogram
+	channel3  map[lookupOutcome]*histogram
+	unwrangle map[lookupOutcome]*histogram
 }
 
 type histogram struct {
@@ -39,7 +40,8 @@ func New() *Metrics {
 		durations: map[string]*histogram{},
 		started:   time.Now().UTC(),
 		ai:        newAIState(),
-		channel3:  map[channel3Outcome]*histogram{},
+		channel3:  map[lookupOutcome]*histogram{},
+		unwrangle: map[lookupOutcome]*histogram{},
 	}
 }
 
@@ -126,7 +128,8 @@ func (m *Metrics) Write(w io.Writer) {
 	fmt.Fprintf(w, "extract_active_requests %d\n", active)
 
 	m.writeAI(w)
-	m.writeChannel3(w)
+	writeLookups(w, "extract_channel3_lookup_duration_seconds", "Duration and count of Channel3 lookups by upstream HTTP status and failure code.", m.channel3)
+	writeLookups(w, "extract_unwrangle_lookup_duration_seconds", "Duration and count of Unwrangle lookups by platform, upstream HTTP status and failure code.", m.unwrangle)
 }
 
 func esc(s string) string { return strings.ReplaceAll(s, "\n", " ") }

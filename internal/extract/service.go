@@ -91,6 +91,13 @@ func (s *Service) run(ctx context.Context, requestID string, target *url.URL, en
 	// built-in AI rule for any other host (when it is on).
 	snap := s.sites.Snapshot()
 	entry := snap.Lookup(target.Hostname())
+	if engine == siteconfig.EngineUnwrangle &&
+		(siteconfig.UnwranglePlatform(target.Hostname()) == "" || entry == nil || entry.Origin != siteconfig.OriginConfig) {
+		s.fail(resp, diagnose.New(diagnose.UnwrangleUnsupportedSite, diagnose.ConfidenceHigh,
+			"Unwrangle requires a supported hostname and an explicit site config."),
+			&diagnose.Evidence{FailedURL: unwrangleEvidenceURL(target.String()), Redirects: []string{}})
+		return resp, nil
+	}
 	if entry == nil && engine != siteconfig.EngineHTTP && engine != siteconfig.EngineBrowser {
 		entry = snap.Default
 	}
@@ -145,6 +152,9 @@ func (s *Service) run(ctx context.Context, requestID string, target *url.URL, en
 	if fail != nil {
 		s.fail(resp, fail, evidenceFrom(page))
 		return resp, nil
+	}
+	if page.Unwrangle != nil {
+		return finishUnwrangle(resp, page.Unwrangle, target), nil
 	}
 	if page.Channel3 != nil {
 		return s.finishChannel3(resp, page.Channel3, target), nil
@@ -316,7 +326,7 @@ func sourceOf(p *fetch.Page) *Source {
 	if p == nil || p.Engine == "" {
 		return nil
 	}
-	src := &Source{Engine: p.Engine, SiteContacted: !siteconfig.IsSearchEngine(p.Engine) && p.Engine != siteconfig.EngineChannel3}
+	src := &Source{Engine: p.Engine, SiteContacted: !siteconfig.IsSearchEngine(p.Engine) && p.Engine != siteconfig.EngineChannel3 && p.Engine != siteconfig.EngineUnwrangle}
 	if a := p.AI; a != nil {
 		src.Model, src.PromptVersion, src.FetchedWith, src.Cached = a.Model, a.PromptVersion, a.FetchedWith, a.Cached
 		if a.FetchedWith == siteconfig.AIFetchWebSearch {
@@ -366,6 +376,13 @@ func evidenceFrom(p *fetch.Page) *diagnose.Evidence {
 		return ev
 	}
 	ev.FailedURL = p.RequestedURL
+	if p.Engine == siteconfig.EngineUnwrangle {
+		ev.FailedURL = unwrangleEvidenceURL(p.RequestedURL)
+		ev.Unwrangle = &diagnose.Channel3Evidence{
+			HTTPStatus: p.Status, Attempts: p.Attempts, RetryAfter: p.Headers.Get("Retry-After"),
+		}
+		return ev
+	}
 	if p.Engine == siteconfig.EngineChannel3 {
 		ev.Channel3 = &diagnose.Channel3Evidence{
 			HTTPStatus: p.Status, Attempts: p.Attempts, RetryAfter: p.Headers.Get("Retry-After"),

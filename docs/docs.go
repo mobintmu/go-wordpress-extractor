@@ -122,7 +122,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "Selects one engine for this request. The default is http. Site rules and instance engine settings apply.\nBoth extraction outcomes return HTTP 200. Read status for the result. A disabled engine returns ENGINE_UNAVAILABLE when the URL is eligible for extraction.\nChoose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) links to the product pages.\n\n### Supported engines\n\n| Engine | Kind | Contacts the site? | Product data | Needs a key | Typical speed | Turned on by |\n| --- | --- | --- | --- | --- | --- | --- |\n| ` + "`" + `http` + "`" + ` (default) | Page fetch + selectors | Yes | Full | No | Under 1 s | Always on |\n| ` + "`" + `browser` + "`" + ` | Page fetch in Chrome + selectors | Yes | Full, including JavaScript pages | No | 3–10 s | ` + "`" + `APP_BROWSER_ENABLED` + "`" + ` |\n| ` + "`" + `ai-crawler-avalai` + "`" + ` | Page fetch + LLM (AvalAI) | Yes, except with ` + "`" + `ai_fetch: \"web_search\"` + "`" + ` | Full, with values checked against the page. Web search results are unverified. | AvalAI key | 3–15 s, billed by tokens | ` + "`" + `APP_AI_CRAWLER_ENABLED` + "`" + ` + AvalAI key |\n| ` + "`" + `ai-crawler-gapgpt` + "`" + ` | Page fetch + LLM (GapGPT) | Yes | Full, with values checked against the page | GapGPT key | Varies, billed by tokens | ` + "`" + `APP_AI_CRAWLER_ENABLED` + "`" + ` + GapGPT key. [Setup guide](https://github.com/mobintmu/go-wordpress-extractor/blob/main/md/AI_CRAWLER_GAPGPT.md) |\n| ` + "`" + `ai-crawler-cloudflare` + "`" + ` | Page fetch + LLM (Cloudflare AI Gateway) | Yes | Full, with values checked against the page | Cloudflare account ID + token | 3–15 s, billed by tokens | ` + "`" + `APP_AI_CRAWLER_ENABLED` + "`" + ` + account ID + token |\n| ` + "`" + `duckduckgo` + "`" + ` | Search results page | No | Partial (title, URL, snippet) | No | About 1 s | ` + "`" + `APP_DUCKDUCKGO_ENABLED` + "`" + ` |\n| ` + "`" + `brave` + "`" + ` | Brave Search API | No | Partial | Brave API key | About 1 s | ` + "`" + `APP_BRAVE_ENABLED` + "`" + ` + key |\n| ` + "`" + `mojeek` + "`" + ` | Search results page | No | Partial | No | About 1 s | ` + "`" + `APP_MOJEEK_ENABLED` + "`" + ` |\n| ` + "`" + `yahoo` + "`" + ` | Search results page (Bing index) | No | Partial | No | About 1 s | ` + "`" + `APP_YAHOO_ENABLED` + "`" + ` |\n| ` + "`" + `yandex` + "`" + ` | Search results page | No | Partial | No | About 1 s | ` + "`" + `APP_YANDEX_ENABLED` + "`" + ` |\n| ` + "`" + `channel3` + "`" + ` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | ` + "`" + `APP_CHANNEL3_ENABLED` + "`" + ` + key |\n\nThe key column refers to provider credentials. Every request to this endpoint requires the extractor's ` + "`" + `X-API-Key` + "`" + `.",
+                "description": "Selects one engine for this request. The default is http. Site rules and instance engine settings apply.\nBoth extraction outcomes return HTTP 200. Read status for the result. A disabled engine returns ENGINE_UNAVAILABLE when the URL is eligible for extraction.\nChoose an engine under **Examples** to fill in a sample request. The [site-based extraction operation](#/Extraction/post_api_v1_extract) links to the product pages.\n\n### Supported engines\n\n| Engine | Kind | Contacts the site? | Product data | Needs a key | Typical speed | Turned on by |\n| --- | --- | --- | --- | --- | --- | --- |\n| ` + "`" + `http` + "`" + ` (default) | Page fetch + selectors | Yes | Full | No | Under 1 s | Always on |\n| ` + "`" + `browser` + "`" + ` | Page fetch in Chrome + selectors | Yes | Full, including JavaScript pages | No | 3–10 s | ` + "`" + `APP_BROWSER_ENABLED` + "`" + ` |\n| ` + "`" + `ai-crawler-avalai` + "`" + ` | Page fetch + LLM (AvalAI) | Yes, except with ` + "`" + `ai_fetch: \"web_search\"` + "`" + ` | Full, with values checked against the page. Web search results are unverified. | AvalAI key | 3–15 s, billed by tokens | ` + "`" + `APP_AI_CRAWLER_ENABLED` + "`" + ` + AvalAI key |\n| ` + "`" + `ai-crawler-gapgpt` + "`" + ` | Page fetch + LLM (GapGPT) | Yes | Full, with values checked against the page | GapGPT key | Varies, billed by tokens | ` + "`" + `APP_AI_CRAWLER_ENABLED` + "`" + ` + GapGPT key. [Setup guide](https://github.com/mobintmu/go-wordpress-extractor/blob/main/md/AI_CRAWLER_GAPGPT.md) |\n| ` + "`" + `ai-crawler-cloudflare` + "`" + ` | Page fetch + LLM (Cloudflare AI Gateway) | Yes | Full, with values checked against the page | Cloudflare account ID + token | 3–15 s, billed by tokens | ` + "`" + `APP_AI_CRAWLER_ENABLED` + "`" + ` + account ID + token |\n| ` + "`" + `duckduckgo` + "`" + ` | Search results page | No | Partial (title, URL, snippet) | No | About 1 s | ` + "`" + `APP_DUCKDUCKGO_ENABLED` + "`" + ` |\n| ` + "`" + `brave` + "`" + ` | Brave Search API | No | Partial | Brave API key | About 1 s | ` + "`" + `APP_BRAVE_ENABLED` + "`" + ` + key |\n| ` + "`" + `mojeek` + "`" + ` | Search results page | No | Partial | No | About 1 s | ` + "`" + `APP_MOJEEK_ENABLED` + "`" + ` |\n| ` + "`" + `yahoo` + "`" + ` | Search results page (Bing index) | No | Partial | No | About 1 s | ` + "`" + `APP_YAHOO_ENABLED` + "`" + ` |\n| ` + "`" + `yandex` + "`" + ` | Search results page | No | Partial | No | About 1 s | ` + "`" + `APP_YANDEX_ENABLED` + "`" + ` |\n| ` + "`" + `unwrangle` + "`" + ` | Ferguson Home product detail API | Via Unwrangle | Structured product fields | Unwrangle key | Subject to lookup timeout | ` + "`" + `APP_UNWRANGLE_ENABLED` + "`" + ` + key |\n| ` + "`" + `channel3` + "`" + ` | Product URL lookup API | Channel3 can fetch the page in real-time mode | Optional structured product fields | Channel3 key | Subject to lookup timeout | ` + "`" + `APP_CHANNEL3_ENABLED` + "`" + ` + key |\n\nThe key column refers to provider credentials. Every request to this endpoint requires the extractor's ` + "`" + `X-API-Key` + "`" + `.",
                 "consumes": [
                     "application/json"
                 ],
@@ -506,6 +506,14 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/SelectorTraceStep"
                     }
+                },
+                "unwrangle": {
+                    "description": "Upstream request status, attempts and retry delay for Unwrangle.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/Channel3Evidence"
+                        }
+                    ]
                 }
             }
         },
@@ -530,7 +538,8 @@ const docTemplate = `{
                         "mojeek",
                         "yahoo",
                         "yandex",
-                        "channel3"
+                        "channel3",
+                        "unwrangle"
                     ]
                 },
                 "request_id": {
@@ -560,7 +569,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "code": {
-                    "description": "Failure code. New codes can be added over time, so treat unknown codes like INTERNAL_ERROR.\nKnown codes: SITE_NOT_CONFIGURED, SITE_DISABLED, CONFIG_INVALID, NOT_PRODUCT_URL, URL_NOT_ALLOWED,\nDNS_FAILED, CONNECTION_FAILED, TLS_FAILED, FETCH_TIMEOUT, HTTP_NOT_FOUND, ACCESS_DENIED, RATE_LIMITED,\nSOURCE_SERVER_ERROR, HTTP_ERROR, ROBOTS_DISALLOWED, REDIRECT_NOT_ALLOWED, TOO_MANY_REDIRECTS,\nUNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,\nREQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,\nCHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,\nSEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,\nAI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.",
+                    "description": "Failure code. New codes can be added over time, so treat unknown codes like INTERNAL_ERROR.\nKnown codes: SITE_NOT_CONFIGURED, SITE_DISABLED, CONFIG_INVALID, NOT_PRODUCT_URL, URL_NOT_ALLOWED,\nDNS_FAILED, CONNECTION_FAILED, TLS_FAILED, FETCH_TIMEOUT, HTTP_NOT_FOUND, ACCESS_DENIED, RATE_LIMITED,\nSOURCE_SERVER_ERROR, HTTP_ERROR, ROBOTS_DISALLOWED, REDIRECT_NOT_ALLOWED, TOO_MANY_REDIRECTS,\nUNSUPPORTED_CONTENT, RESPONSE_TOO_LARGE, BOT_PROTECTION, JS_RENDERED_PAGE, EMPTY_PAGE, SELECTOR_NOT_FOUND,\nREQUIRED_FIELD_MISSING, PRICE_PARSE_FAILED, DEADLINE_EXCEEDED, INTERNAL_ERROR, ENGINE_UNAVAILABLE,\nCHANNEL3_AUTH_FAILED, CHANNEL3_QUOTA_EXCEEDED, CHANNEL3_NO_RESULT, CHANNEL3_URL_REJECTED, CHANNEL3_RATE_LIMITED, CHANNEL3_PROVIDER_ERROR,\nUNWRANGLE_UNSUPPORTED_SITE, UNWRANGLE_REQUEST_REJECTED, UNWRANGLE_AUTH_FAILED, UNWRANGLE_QUOTA_EXCEEDED,\nUNWRANGLE_ACCESS_DENIED, UNWRANGLE_RATE_LIMITED, UNWRANGLE_NO_RESULT, UNWRANGLE_PROVIDER_ERROR,\nSEARCH_NO_RESULT, SEARCH_PROVIDER_BLOCKED, SEARCH_QUOTA_EXCEEDED, SEARCH_PROVIDER_AUTH_FAILED, SEARCH_PROVIDER_ERROR,\nAI_UNAVAILABLE, AI_RATE_LIMITED, AI_QUOTA_EXCEEDED, AI_AUTH_FAILED, AI_INPUT_TOO_LARGE, AI_BAD_OUTPUT, AI_MODEL_UNAVAILABLE.",
                     "type": "string",
                     "example": "SELECTOR_NOT_FOUND"
                 },
@@ -1192,7 +1201,7 @@ const docTemplate = `{
                     "$ref": "#/definitions/Price"
                 },
                 "specs": {
-                    "description": "Name/value pairs from the page's specifications, in page order. Only\nset when the site config defines pages.product.specs and the page has\nat least one pair.",
+                    "description": "Name/value pairs from the page or structured provider response.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/Spec"
@@ -1203,7 +1212,7 @@ const docTemplate = `{
                     "example": "Example product"
                 },
                 "url": {
-                    "description": "Canonical URL when it is on the site's domains, otherwise the final URL.",
+                    "description": "Canonical or final merchant URL for page fetches. Structured lookup engines preserve the requested product URL.",
                     "type": "string",
                     "format": "uri",
                     "example": "https://badomjip.com/product/example/"
@@ -1416,7 +1425,8 @@ const docTemplate = `{
                         "ai-crawler-avalai",
                         "ai-crawler-cloudflare",
                         "ai-crawler-gapgpt",
-                        "channel3"
+                        "channel3",
+                        "unwrangle"
                     ],
                     "example": "duckduckgo"
                 },
@@ -1451,7 +1461,7 @@ const docTemplate = `{
                     "example": 1
                 },
                 "site_contacted": {
-                    "description": "False when the extractor does not contact the product's site directly, including Channel3 and search engines.",
+                    "description": "False when the extractor does not contact the product's site directly, including structured lookup and search engines.",
                     "type": "boolean",
                     "example": false
                 },
@@ -1545,7 +1555,8 @@ const docTemplate = `{
                         "NOT_IN_SEARCH_RESULTS",
                         "NOT_CONFIGURED",
                         "AI_NOT_GROUNDED",
-                        "NOT_IN_CHANNEL3_RESPONSE"
+                        "NOT_IN_CHANNEL3_RESPONSE",
+                        "NOT_IN_UNWRANGLE_RESPONSE"
                     ],
                     "example": "NOT_IN_SEARCH_RESULTS"
                 }

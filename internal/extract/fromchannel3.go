@@ -67,14 +67,18 @@ func (s *Service) finishChannel3(resp *Response, data *fetch.Channel3Product, ta
 			product.Price.State = PriceOutOfStock
 		}
 		currency := strings.ToUpper(strings.TrimSpace(offer.Price.Currency))
-		product.Price.Current = channel3Amount(offer.Price.Current, currency)
-		product.Price.Regular = channel3Amount(offer.Price.Regular, currency)
+		product.Price.Current = structuredAmount(offer.Price.Current, currency)
+		product.Price.Regular = structuredAmount(offer.Price.Regular, currency)
 		if product.Price.Current != nil || product.Price.Regular != nil {
 			product.Price.Currency = currency
 		}
 		break
 	}
 
+	return finishStructuredProduct(resp, product, ReasonNotInChannel3Response)
+}
+
+func finishStructuredProduct(resp *Response, product *Product, reason string) *Response {
 	resp.Status = StatusSuccess
 	resp.Product = product
 	for _, field := range []struct {
@@ -90,8 +94,8 @@ func (s *Service) finishChannel3(resp *Response, data *fetch.Channel3Product, ta
 	} {
 		if field.missing {
 			resp.UnavailableFields = append(resp.UnavailableFields, UnavailableField{
-				Field: field.name, Reason: ReasonNotInChannel3Response,
-				Message: unavailableMessage(field.name, ReasonNotInChannel3Response),
+				Field: field.name, Reason: reason,
+				Message: unavailableMessage(field.name, reason),
 			})
 		}
 	}
@@ -103,7 +107,7 @@ func channel3Merchant(host string) string {
 	return strings.TrimPrefix(siteconfig.NormalizeHost(strings.TrimSpace(host)), "www.")
 }
 
-func channel3Amount(amount json.Number, currency string) *int64 {
+func structuredAmount(amount json.Number, currency string) *int64 {
 	units := int64(1)
 	switch currency {
 	case CurrencyUSD, CurrencyEUR:

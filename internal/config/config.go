@@ -74,8 +74,10 @@ type Config struct {
 	// queries from this instance.
 	DuckDuckGoMinIntervalMS int
 
-	Channel3           Channel3Settings
-	Channel3APIKeyFile string
+	Channel3            Channel3Settings
+	Channel3APIKeyFile  string
+	Unwrangle           UnwrangleSettings
+	UnwrangleAPIKeyFile string
 
 	// BraveEnabled turns on the "brave" engine. It needs an API key.
 	BraveEnabled bool
@@ -361,6 +363,8 @@ func buildConfig(v *viper.Viper) *Config {
 	v.SetDefault("SEARCH_NO_RESULT_CACHE_TTL", DefaultSearchNoResultTTL)
 	v.SetDefault("DUCKDUCKGO_ENABLED", false)
 	v.SetDefault("DUCKDUCKGO_MIN_INTERVAL_MS", DefaultDuckDuckGoIntervalMS)
+	v.SetDefault("UNWRANGLE_ENABLED", false)
+	v.SetDefault("UNWRANGLE_TIMEOUT", 25*time.Second)
 	v.SetDefault("CHANNEL3_ENABLED", false)
 	v.SetDefault("CHANNEL3_TIMEOUT", 20*time.Second)
 	v.SetDefault("CHANNEL3_MIN_INTERVAL_MS", 250)
@@ -427,6 +431,12 @@ func buildConfig(v *viper.Viper) *Config {
 		SearchNoResultCacheTTL:  v.GetDuration("SEARCH_NO_RESULT_CACHE_TTL"),
 		DuckDuckGoEnabled:       v.GetBool("DUCKDUCKGO_ENABLED"),
 		DuckDuckGoMinIntervalMS: v.GetInt("DUCKDUCKGO_MIN_INTERVAL_MS"),
+		Unwrangle: UnwrangleSettings{
+			Enabled: v.GetBool("UNWRANGLE_ENABLED"),
+			APIKey:  v.GetString("UNWRANGLE_API_KEY"),
+			Timeout: v.GetDuration("UNWRANGLE_TIMEOUT"),
+		},
+		UnwrangleAPIKeyFile: v.GetString("UNWRANGLE_API_KEY_FILE"),
 		Channel3: Channel3Settings{
 			Enabled:     v.GetBool("CHANNEL3_ENABLED"),
 			APIKey:      v.GetString("CHANNEL3_API_KEY"),
